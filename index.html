@@ -432,6 +432,11 @@ function infoHtml() {
   return sec("🏆 Om Norden Cup", `<p style="margin-top:0">Norden Cup er en inbudt turnering i Göteborg for de beste ungdomslagene i Norden, ofte omtalt som uoffisielt nordisk mesterskap. Det spilles i flere aldersklasser for jenter og gutter, fra 12 år (Open) opp til 15/16 år.</p>
     ${ul(["<b>Når:</b> 27.–30. desember 2026", "<b>Hvor:</b> Göteborg. Spilles i tolv haller på fem steder: Valhalla Sport (hovedsenter), Lundbystrand, Serneke Arena, Lillekärrshallen og Kärra Sporthall.", "<b>Vårt lag:</b> Nærbø IL i klassen F14 Elit A (jenter født 2012 eller senere, 2×20 min)"])}
     <p style="margin-bottom:0"><a href="https://www.norden-cup.se" target="_blank" rel="noopener">www.norden-cup.se</a> · <a href="https://norden-cup.se/2026,sv/" target="_blank" rel="noopener">turneringssiden for 2026</a></p>`)
+  + sec("📍 Spillesteder", `<p style="margin-top:0">Kampene spilles i tolv haller på fem steder. Trykk for kart:</p>
+    ${ul(["Valhalla Sport (hovedsenter og cupkontor)", "Lundby Strand", "Serneke Arena", "Lillekärrshallen (Lillekärr Norra 193, Hisings Kärra)", "Kärra Sporthall"].map(n => `<a href="https://www.google.com/maps/search/${encodeURIComponent(n.replace(/ \(.*/, "") + " Göteborg")}" target="_blank" rel="noopener">${n}</a>`))}
+    <p style="margin-bottom:0;font-size:.9rem;color:var(--muted)">Hvilken hall en kamp spilles i, står i 🏆 Resultater.</p>`)
+  + sec("⏱️ Kampdagen", ul(["Alle lag spiller hver cupdag og er garantert minst seks kamper.", "Kampene i F14 Elit A er 2×20 minutter.", "Laget skal være omkledd og klart ved banen <b>senest 15 minutter før kampstart</b>.", "I gruppespillet avgjøres rekkefølgen først på poeng, deretter innbyrdes kamp."]))
+  + sec("🔗 Lenker", ul(['<a href="https://www.norden-cup.se" target="_blank" rel="noopener">www.norden-cup.se</a>: turneringens hovedside', '<a href="https://nordencup.cupmanager.net/2026,sv/" target="_blank" rel="noopener">Kampprogram og resultater hos arrangøren</a>: søk etter Nærbø IL', '<a href="https://norden-cup.se/sv/alderklasser" target="_blank" rel="noopener">Aldersklasser</a>']))
   + sec("🤾 Om appen", `<p style="margin-top:0">Foreldrechatten er en lukket app for foreldrene til Nærbø IL (Flickor 14 Elit A) som skal på <b>Norden Cup i Göteborg</b> i romjulen. Her holder vi kontakten, husker det vi skal ha med og følger kampene.</p>`)
   + sec("Hva kan du gjøre?", ul([
     "<b>💬 Chat:</b> felles samtale for alle godkjente foreldre. Nye meldinger gir varsel og et rødt tall på fanen.",
@@ -458,6 +463,7 @@ function infoHtml() {
 // ---- Logg ----
 const CHANGELOG = [
   ["Desember 2026 (nyest først)", [
+    "📍 Info: spillesteder med kartlenker, kampdagen og lenker til arrangøren",
     "📜 Logg-fane og utvidet Info-fane",
     "ℹ️ Info-fane med om turneringen, funksjoner og personvern",
     "🤾 Kampvarsler når kamper starter og er ferdige, med valg per forelder (alle i gruppen, bare Nærbø eller ingen)",
