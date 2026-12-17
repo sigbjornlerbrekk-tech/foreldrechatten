@@ -148,6 +148,7 @@ function renderLogin(err = "") {
     <label>E-post</label><input id="e" type="email" autocomplete="email" value="${esc(localStorage.getItem("myEmail") || "")}">
     <p style="color:var(--muted);font-size:.9rem">Du får en innloggingslenke på e-post (ingen passord). Etterpå må admin godkjenne deg.</p>
     <button class="btn full" id="go">Send innloggingslenke</button>
+    <button class="btn grey full" id="google">Logg inn med Google</button>
     <details style="box-shadow:none"><summary style="padding:8px 0">Har du allerede fått en lenke?</summary>
       <input id="lnk" style="width:100%" placeholder="Lim inn lenken fra e-posten"><button class="btn grey full" id="golnk">Logg inn med lenke</button></details>`);
   document.getElementById("go").onclick = async () => {
@@ -165,6 +166,16 @@ function renderLogin(err = "") {
     } catch (x) { renderLogin("Kunne ikke sende: " + (x.code || x.message)); }
   };
   bindLink(localStorage.getItem("myEmail"));
+  document.getElementById("google").onclick = async () => {
+    const n = document.getElementById("n").value.trim();
+    if (n) localStorage.setItem("myName", n);
+    const p = new A.GoogleAuthProvider();
+    try { await A.signInWithPopup(auth, p); }
+    catch (x) {
+      if (x.code === "auth/popup-blocked" || x.code === "auth/operation-not-supported-in-this-environment") A.signInWithRedirect(auth, p);
+      else if (x.code !== "auth/popup-closed-by-user" && x.code !== "auth/cancelled-popup-request") renderLogin("Google-innlogging feilet: " + (x.code || x.message));
+    }
+  };
 }
 
 function bindLink(email) {
@@ -199,7 +210,7 @@ function watchMember() {
 }
 
 function createMember() {
-  const name = (localStorage.getItem("myName") || "").trim();
+  const name = (localStorage.getItem("myName") || user.displayName || "").trim().slice(0, 40);
   if (!name) {
     authScreen(`<label>Ditt navn</label><input id="n" placeholder="Fornavn (og barnets navn)"><button class="btn full" id="go">Fortsett</button>`);
     document.getElementById("go").onclick = () => {
