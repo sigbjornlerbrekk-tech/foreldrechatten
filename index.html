@@ -130,7 +130,7 @@ let user = null, member = undefined;
 let chat = [], myList = null, members = {};
 let unsubs = [], watching = false, seeded = false;
 let seen = +localStorage.getItem("seen") || 0;
-let pushMsg = "";
+let pushMsg = "", resPref = "all";
 const isAdmin = () => !!user && user.email.toLowerCase() === ADMIN_EMAIL;
 const B = {
   set: (p, v) => D.set(R(p), v),
@@ -269,6 +269,7 @@ function startApp() {
     chat = Object.entries(v).map(([id, m]) => ({ id, ...m })).sort((a, b) => (a.at || 0) - (b.at || 0));
     render();
   }));
+  unsubs.push(D.onValue(R(`prefs/${user.uid}`), s => { resPref = s.val() || "all"; if (tab === "menu") render(); }));
   unsubs.push(D.onValue(R(`lists/${user.uid}`), s => {
     myList = s.val();
     if (!myList && !seeded) { seeded = true; return seed(); }
@@ -434,11 +435,15 @@ function menuHtml() {
     <p style="color:var(--muted)">Status: ${perm === "granted" ? "på ✅" : perm === "denied" ? "blokkert i nettleseren" : perm === "unsupported" ? "støttes ikke her" : "ikke slått på"}</p>
     ${pushMsg ? `<div class="warn">${esc(pushMsg)}</div>` : ""}
     <button class="btn full" id="pushon" style="margin-bottom:0">Slå på varsler</button></div>
+    <div class="card" style="padding:14px"><h3 style="margin-top:0">🤾 Kampvarsler</h3>
+    <p style="color:var(--muted);margin-top:0;font-size:.9rem">Varsel når kamper starter og er ferdige i gruppen til Nærbø.</p>
+    <select id="prefs" style="width:100%"><option value="all"${resPref === "all" ? " selected" : ""}>Alle kamper i gruppen</option><option value="nb"${resPref === "nb" ? " selected" : ""}>Bare Nærbø sine kamper</option><option value="none"${resPref === "none" ? " selected" : ""}>Ingen kampvarsler</option></select></div>
     <div class="card" style="padding:14px"><p style="margin-top:0">Innlogget som <b>${esc(member.name)}</b><br><small style="color:var(--muted)">${esc(user.email)}</small></p>
     <button class="btn grey full" id="out" style="margin-bottom:0">Logg ut</button></div>`;
 }
 
 function bindMenu() {
+  document.getElementById("prefs").onchange = e => { resPref = e.target.value; B.set(`prefs/${user.uid}`, resPref); };
   document.getElementById("pushon").onclick = enablePush;
   document.getElementById("out").onclick = logout;
 }

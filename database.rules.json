@@ -23,6 +23,13 @@
         ".write": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid + '/status').val() === 'approved'"
       }
     },
+    "prefs": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid + '/status').val() === 'approved'",
+        ".read": "auth != null && auth.uid === $uid",
+        ".validate": "newData.val() === 'none' || newData.val() === 'nb' || newData.val() === 'all'"
+      }
+    },
     "tokens": {
       "$uid": {
         ".write": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid + '/status').val() === 'approved'"
