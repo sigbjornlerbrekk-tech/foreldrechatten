@@ -302,7 +302,7 @@ function render() {
   const un = tab === "chat" ? 0 : unread();
   const pn = isAdmin() ? pending() : 0;
   const tabs = [
-    ["chat", "💬 Chat", un], ["list", "🧳 Min liste", 0], ["cup", "🏆 Resultater", 0],
+    ["chat", "💬 Chat", un], ["list", "🧳 Min liste", 0], ["cup", "🏆 Resultater", 0], ["info", "ℹ️ Info", 0],
     ...(isAdmin() ? [["members", "👥 Medlemmer", pn]] : []), ["menu", "⚙️", 0]
   ].map(([k, l, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${l}${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
 
@@ -312,7 +312,7 @@ function render() {
     const d = its.filter(i => i.d).length;
     progress = `<div>${d} av ${its.length} ferdig</div><div class="bar"><div style="width:${its.length ? 100 * d / its.length : 0}%"></div></div>`;
   }
-  const body = tab === "chat" ? chatHtml() : tab === "list" ? listHtml() : tab === "cup" ? cupHtml() : tab === "members" ? membersHtml() : menuHtml();
+  const body = tab === "chat" ? chatHtml() : tab === "list" ? listHtml() : tab === "cup" ? cupHtml() : tab === "info" ? infoHtml() : tab === "members" ? membersHtml() : menuHtml();
 
   $root.innerHTML = `<header><div class="top"><h1>💬 Foreldrechatten</h1><span style="font-size:.85rem;opacity:.9">${esc(member.name)}</span></div>
     ${tab === "list" ? progress : ""}<nav>${tabs}</nav></header><main id="app">${body}</main>`;
@@ -322,6 +322,7 @@ function render() {
   else if (tab === "list") bindList(openCats, firstRender);
   else if (tab === "cup") bindCup();
   else if (tab === "members") bindMembers();
+  else if (tab === "info") {}
   else bindMenu();
 
   if (keep) {
@@ -422,6 +423,31 @@ function membersHtml() {
 
 function bindMembers() {
   document.querySelectorAll("[data-st]").forEach(b => b.onclick = () => B.set(`members/${b.dataset.u}/status`, b.dataset.st).catch(x => alert(x.code || x.message)));
+}
+
+// ---- Info ----
+function infoHtml() {
+  const sec = (t, h) => `<div class="card" style="padding:14px"><h3 style="margin-top:0">${t}</h3>${h}</div>`;
+  const ul = a => `<ul style="margin:0;padding-left:20px">${a.map(x => `<li style="margin-bottom:6px">${x}</li>`).join("")}</ul>`;
+  return sec("🤾 Om appen", `<p style="margin-top:0">Foreldrechatten er en lukket app for foreldrene til Nærbø IL (Flickor 14 Elit A) som skal på <b>Norden Cup i Göteborg</b> i romjulen. Her holder vi kontakten, husker det vi skal ha med og følger kampene.</p>`)
+  + sec("Hva kan du gjøre?", ul([
+    "<b>💬 Chat:</b> felles samtale for alle godkjente foreldre. Nye meldinger gir varsel og et rødt tall på fanen.",
+    "<b>🧳 Min liste:</b> din egen huske- og pakkeliste. Kryss av det du har pakket, legg til egne ting, og bruk knappen for å legge til håndballutstyr. Bare du ser listen din.",
+    "<b>🏆 Resultater:</b> kampprogram, resultater og tabeller fra norden-cup.se. Nærbø sine kamper er uthevet, og tallene oppdateres automatisk.",
+    "<b>⚙️ Innstillinger:</b> slå på varsler, velg kampvarsler og logg ut."]))
+  + sec("🔔 Varsler", ul([
+    "Gå til ⚙️ og trykk <b>Slå på varsler</b>, og tillat varsler når telefonen spør.",
+    "<b>Kampvarsler:</b> du får varsel når en kamp starter og når den er ferdig, med sluttresultat. Velg om du vil ha alle kamper i gruppen, bare Nærbø sine, eller ingen.",
+    "Start oppdages når arrangøren registrerer kampen, så varselet kan komme litt etter avspark.",
+    "<b>iPhone:</b> appen må først legges på hjemskjermen (Del-knappen → «Legg til på Hjem-skjerm»), og åpnes derfra.",
+    "<b>Android:</b> Chrome-menyen ⋮ → «Installer app»."]))
+  + sec("👥 Nye medlemmer", `<p style="margin-top:0">Alle må godkjennes av admin (Sigbjørn) før de får tilgang. Del lenken med andre foreldre: <b>sigbjornlerbrekk-tech.github.io/foreldrechatten</b></p>`)
+  + sec("🔒 Personvern og sikkerhet", ul([
+    "Bare godkjente foreldre kan lese chatten og se innholdet.",
+    "Vi lagrer kun navn og e-post, brukt til innlogging og godkjenning. E-posten er bare synlig for admin.",
+    "Ingen passord: du logger inn med Google eller en lenke på e-post.",
+    "Alt lagres hos Google (Firebase) og deles ikke videre. Ikke skriv sensitive opplysninger i chatten."]))
+  + sec("Problemer?", `<p style="margin:0">Skriv i chatten eller kontakt admin. Mangler resultatene, prøv å åpne appen på nytt.</p>`);
 }
 
 // ---- Meny / varsler ----
