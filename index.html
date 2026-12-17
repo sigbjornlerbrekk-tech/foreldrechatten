@@ -144,6 +144,21 @@ function authScreen(html) { $root.innerHTML = `<div class="card setup"><h2>💬 
 
 function renderLogin(err = "") {
   authScreen(`${err ? `<div class="warn">${esc(err)}</div>` : ""}
+    <p style="margin:4px 0 10px"><b>Velkommen!</b> Her samles foreldrene på Norden Cup (håndball, Göteborg) for å holde kontakten.</p>
+    <ul style="margin:0 0 10px;padding-left:20px;font-size:.92rem">
+      <li>💬 Felles chat med varsler</li>
+      <li>🧳 Din egen huske- og pakkeliste</li>
+      <li>🏆 Kampresultater</li>
+    </ul>
+    <div style="background:#f3f6fa;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.9rem">
+      <b>Slik kommer du i gang</b>
+      <ol style="margin:6px 0 0;padding-left:20px">
+        <li>Skriv navn (gjerne med barnets navn) og logg inn under.</li>
+        <li>Vent på at admin godkjenner deg. Det går som regel raskt.</li>
+        <li><b>iPhone:</b> trykk Del-knappen → «Legg til på Hjem-skjerm», og åpne appen derfra.<br><b>Android:</b> Chrome-menyen ⋮ → «Installer app».</li>
+        <li>Gå til ⚙️ og trykk «Slå på varsler».</li>
+      </ol>
+    </div>
     <label>Ditt navn</label><input id="n" value="${esc(localStorage.getItem("myName") || "")}" placeholder="Fornavn (og barnets navn)">
     <label>E-post</label><input id="e" type="email" autocomplete="email" value="${esc(localStorage.getItem("myEmail") || "")}">
     <p style="color:var(--muted);font-size:.9rem">Du får en innloggingslenke på e-post (ingen passord). Etterpå må admin godkjenne deg.</p>
