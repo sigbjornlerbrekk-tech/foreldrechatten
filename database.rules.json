@@ -1,0 +1,32 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "members": {
+      ".read": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase() === 'sigbjorn.lerbrekk@lyse.net'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ((auth.token.email_verified === true && auth.token.email.toLowerCase() === 'sigbjorn.lerbrekk@lyse.net') || (auth.uid === $uid && !data.exists() && newData.child('status').val() === 'pending' && newData.child('email').val() === auth.token.email))",
+        ".validate": "newData.hasChildren(['name', 'email', 'status']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('email').isString() && newData.child('email').val().length <= 100 && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected')"
+      }
+    },
+    "chat": {
+      ".read": "auth != null && root.child('members/' + auth.uid + '/status').val() === 'approved'",
+      "$id": {
+        ".write": "auth != null && ((root.child('members/' + auth.uid + '/status').val() === 'approved' && !data.exists()) || (auth.token.email_verified === true && auth.token.email.toLowerCase() === 'sigbjorn.lerbrekk@lyse.net'))",
+        ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('uid').val() === auth.uid && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 1000 && newData.child('at').val() === now"
+      }
+    },
+    "lists": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid + '/status').val() === 'approved'",
+        ".write": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid + '/status').val() === 'approved'"
+      }
+    },
+    "tokens": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid + '/status').val() === 'approved'"
+      }
+    }
+  }
+}

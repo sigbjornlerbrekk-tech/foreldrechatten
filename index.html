@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a5cff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Foreldrechatten">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Foreldrechatten</title>
+<style>
+  :root { --bg:#f4f7fb; --card:#fff; --accent:#0a5cff; --ok:#1a9d55; --text:#17202b; --muted:#6b7785; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--accent); color:#fff; padding:calc(12px + env(safe-area-inset-top)) 16px 0; position:sticky; top:0; z-index:5; }
+  header .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  header h1 { margin:0; font-size:1.1rem; }
+  .bar { background:rgba(255,255,255,.3); border-radius:8px; height:8px; overflow:hidden; margin:8px 0; }
+  .bar > div { background:#fff; height:100%; width:0; transition:width .25s; }
+  nav { display:flex; gap:4px; overflow-x:auto; margin-top:8px; }
+  nav button { flex:none; background:rgba(255,255,255,.15); color:#fff; border:0; padding:10px 14px; border-radius:10px 10px 0 0; font-size:1rem; position:relative; }
+  nav button.on { background:var(--bg); color:var(--text); font-weight:600; }
+  nav .dot { background:#e53935; color:#fff; border-radius:10px; font-size:.7rem; padding:1px 6px; margin-left:4px; }
+  main { max-width:640px; margin:0 auto; padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  details, .card { background:var(--card); border-radius:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  summary { padding:14px; font-weight:600; cursor:pointer; display:flex; justify-content:space-between; }
+  summary small { color:var(--muted); font-weight:400; }
+  ul { list-style:none; margin:0; padding:0 14px 8px; }
+  li { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid #eef1f5; }
+  li input[type=checkbox] { width:22px; height:22px; flex:none; accent-color:var(--ok); }
+  li label { flex:1; }
+  li.done label { text-decoration:line-through; color:var(--muted); }
+  .x { background:none; border:0; color:#c33; font-size:1.2rem; cursor:pointer; }
+  form.add { display:flex; gap:6px; padding:0 14px 14px; flex-wrap:wrap; }
+  input, textarea { padding:10px; border:1px solid #ccd3dc; border-radius:8px; font-size:1rem; font-family:inherit; }
+  form.add input { flex:1; min-width:0; }
+  .btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 14px; font-size:1rem; }
+  .btn.grey { background:#8895a5; }
+  .btn.ok { background:var(--ok); }
+  .btn.red { background:#c33; }
+  .full { width:100%; margin:6px 0 24px; }
+  .setup { max-width:420px; margin:40px auto; padding:20px; }
+  .setup label { display:block; margin:12px 0 4px; font-weight:600; }
+  .setup input { width:100%; }
+  .warn { background:#fff4d6; border-radius:10px; padding:10px 14px; margin-bottom:10px; font-size:.9rem; }
+  .day { font-weight:700; margin:16px 4px 6px; text-transform:capitalize; }
+  .match { display:flex; gap:12px; padding:12px 14px; align-items:center; }
+  .match .time { font-weight:700; color:var(--accent); min-width:52px; }
+  .match .info { flex:1; }
+  .match .info small { color:var(--muted); display:block; }
+  .chat { display:flex; flex-direction:column; gap:6px; padding-bottom:80px; }
+  .msg { max-width:82%; padding:8px 12px; border-radius:14px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.08); align-self:flex-start; word-wrap:break-word; white-space:pre-wrap; }
+  .msg.me { align-self:flex-end; background:#d7e6ff; }
+  .msg small { display:block; color:var(--muted); font-size:.72rem; margin-bottom:2px; }
+  .msg .x { font-size:.9rem; padding:0 0 0 6px; }
+  #cform { position:fixed; left:0; right:0; bottom:0; background:var(--bg); padding:8px 12px calc(8px + env(safe-area-inset-bottom)); display:flex; gap:6px; max-width:664px; margin:0 auto; }
+  #cform textarea { flex:1; min-width:0; resize:none; height:44px; }
+  .row { display:flex; align-items:center; gap:8px; padding:10px 14px; border-top:1px solid #eef1f5; flex-wrap:wrap; }
+  .row .grow { flex:1; min-width:140px; }
+  .row small { color:var(--muted); display:block; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="module">
+const CONFIG = {
+  apiKey: "AIzaSyAGn-PetntoSVEW8XptM6JvXYQFssDM_YY",
+  authDomain: "foreldrechatten.firebaseapp.com",
+  databaseURL: "https://foreldrechatten-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "foreldrechatten",
+  storageBucket: "foreldrechatten.firebasestorage.app",
+  messagingSenderId: "49389244443",
+  appId: "1:49389244443:web:451b30e1aecd3aa2b6a8be"
+};
+const VAPID = "BGF2dD2W8h39cR25RwVbyWIz5jPmfMqsKmAGJWprn7DOqwFJlGq0lHL-srt9VWBa5aVdVu2fAVCnZFYPS68A9Ug";
+const ADMIN_EMAIL = "sigbjorn.lerbrekk@lyse.net";
+const V = "10.12.2";
+const G = `https://www.gstatic.com/firebasejs/${V}`;
+
+const { initializeApp } = await import(`${G}/firebase-app.js`);
+const A = await import(`${G}/firebase-auth.js`);
+const D = await import(`${G}/firebase-database.js`);
+const fbApp = initializeApp(CONFIG);
+const auth = A.getAuth(fbApp);
+const db = D.getDatabase(fbApp);
+const R = p => D.ref(db, p);
+
+// ---- Standardliste ----
+const GENERAL = {
+  "📋 Før avreise": [
+    "Pass / ID-kort", "Reiseforsikring og helsekort (EHIC)",
+    "Turprogram, kampoppsett og adresser (lagret offline)", "Bekreftelser: påmelding og overnatting",
+    "Kontaktinfo til trener/lagleder", "Billetter / parkering til Göteborg",
+    "Svenske kroner eller kort som fungerer (Swish)", "Sjekk værmelding og åpningstider i romjulen",
+    "Mobil-roaming og kart offline", "Matallergier og faste medisiner"
+  ],
+  "🧥 Klær": [
+    "Tykk jakke", "Lue, votter, skjerf", "Vinterstøvler / varme sko", "Ullundertøy og gensere",
+    "Fritidsklær til kvelder", "Pyjamas og tøfler", "Regntøy", "Ekstra sokker og undertøy"
+  ],
+  "🧴 Toalettsaker og helse": [
+    "Tannbørste og tannkrem", "Hårbørste og deodorant", "Leppepomade",
+    "Faste medisiner", "Plaster, smertestillende, termometer", "Muskelsalve og blemmeplaster", "Hånddesinfeksjon"
+  ],
+  "🔌 Elektronikk og praktisk": [
+    "Mobil, lader og powerbank", "Hodetelefoner", "Kamera", "Spill / kortstokk / bok",
+    "Ryggsekk til dagsturer", "Sovepose og underlag (hvis skoleovernatting)"
+  ],
+  "🍎 Mat og drikke": [
+    "Niste til reisen", "Sunne snacks (frukt, nøtter, energibarer)", "Ekstra drikke til kampene"
+  ]
+};
+const PLAYER = {
+  "🤾 Håndballutstyr": [
+    "Spillerdrakt (begge sett) og overtrekk", "Shorts og tights", "Innesko og ekstra sokker",
+    "Håndball og harpiks (sjekk hallens regler)", "Knebeskyttere, ankelstøtte, tape",
+    "Hårstrikk og hårbånd", "Drikkeflaske", "Dusjsaker, håndkle, badesandaler",
+    "Treningstøy til hver dag", "Sportsbag"
+  ]
+};
+const CAT_ORDER = ["📋 Før avreise", "🤾 Håndballutstyr", "🧥 Klær", "🧴 Toalettsaker og helse", "🔌 Elektronikk og praktisk", "🍎 Mat og drikke"];
+
+// ---- Tilstand ----
+const $root = document.getElementById("root");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let tab = "chat";
+let user = null, member = undefined;
+let chat = [], myList = null, members = {};
+let unsubs = [], watching = false, seeded = false;
+let seen = +localStorage.getItem("seen") || 0;
+let pushMsg = "";
+const isAdmin = () => !!user && user.email.toLowerCase() === ADMIN_EMAIL;
+const B = {
+  set: (p, v) => D.set(R(p), v),
+  update: (p, v) => D.update(R(p), v),
+  remove: p => D.remove(R(p)),
+  key: p => D.push(R(p)).key
+};
+
+// ---- Innlogging (e-postlenke) ----
+function authScreen(html) { $root.innerHTML = `<div class="card setup"><h2>💬 Foreldrechatten</h2>${html}</div>`; }
+
+function renderLogin(err = "") {
+  authScreen(`${err ? `<div class="warn">${esc(err)}</div>` : ""}
+    <label>Ditt navn</label><input id="n" value="${esc(localStorage.getItem("myName") || "")}" placeholder="Fornavn (og barnets navn)">
+    <label>E-post</label><input id="e" type="email" autocomplete="email" value="${esc(localStorage.getItem("myEmail") || "")}">
+    <p style="color:var(--muted);font-size:.9rem">Du får en innloggingslenke på e-post (ingen passord). Etterpå må admin godkjenne deg.</p>
+    <button class="btn full" id="go">Send innloggingslenke</button>
+    <details style="box-shadow:none"><summary style="padding:8px 0">Har du allerede fått en lenke?</summary>
+      <input id="lnk" style="width:100%" placeholder="Lim inn lenken fra e-posten"><button class="btn grey full" id="golnk">Logg inn med lenke</button></details>`);
+  document.getElementById("go").onclick = async () => {
+    const n = document.getElementById("n").value.trim(), e = document.getElementById("e").value.trim();
+    if (!n || !e) return alert("Fyll inn navn og e-post");
+    localStorage.setItem("myName", n); localStorage.setItem("myEmail", e);
+    try {
+      await A.sendSignInLinkToEmail(auth, e, { url: location.origin + location.pathname, handleCodeInApp: true });
+      authScreen(`<p>✅ Vi har sendt en lenke til <b>${esc(e)}</b>.</p>
+        <p>Åpne e-posten og trykk på lenken. Har du lagt appen på hjemskjermen, så <b>hold inne på lenken, velg «Kopier», og lim den inn her</b>:</p>
+        <input id="lnk" style="width:100%" placeholder="Lim inn lenken"><button class="btn full" id="golnk">Logg inn med lenke</button>
+        <button class="btn grey full" id="back">Tilbake</button>`);
+      bindLink(e);
+      document.getElementById("back").onclick = () => renderLogin();
+    } catch (x) { renderLogin("Kunne ikke sende: " + (x.code || x.message)); }
+  };
+  bindLink(localStorage.getItem("myEmail"));
+}
+
+function bindLink(email) {
+  const b = document.getElementById("golnk");
+  if (b) b.onclick = () => finishLink(document.getElementById("lnk").value.trim(), email);
+}
+
+async function finishLink(url, email) {
+  if (!A.isSignInWithEmailLink(auth, url)) return renderLogin("Det der ser ikke ut som en innloggingslenke.");
+  email = email || prompt("Bekreft e-postadressen din:");
+  if (!email) return;
+  try {
+    await A.signInWithEmailLink(auth, email, url);
+    localStorage.setItem("myEmail", email);
+    history.replaceState(null, "", location.pathname);
+  } catch (x) { renderLogin("Innlogging feilet: " + (x.code || x.message)); }
+}
+
+// ---- Medlemsstatus ----
+let memberUnsub = null;
+function watchMember() {
+  memberUnsub?.();
+  memberUnsub = D.onValue(R(`members/${user.uid}`), s => {
+    member = s.val();
+    if (!member) return createMember();
+    if (member.status === "approved") { if (!watching) startApp(); render(); }
+    else renderWaiting();
+  }, err => {
+    authScreen(`<div class="warn">Feil: ${esc(err.code || err.message)}</div><button class="btn grey full" id="out">Logg ut</button>`);
+    document.getElementById("out").onclick = logout;
+  });
+}
+
+function createMember() {
+  const name = (localStorage.getItem("myName") || "").trim();
+  if (!name) {
+    authScreen(`<label>Ditt navn</label><input id="n" placeholder="Fornavn (og barnets navn)"><button class="btn full" id="go">Fortsett</button>`);
+    document.getElementById("go").onclick = () => {
+      const n = document.getElementById("n").value.trim();
+      if (n) { localStorage.setItem("myName", n); createMember(); }
+    };
+    return;
+  }
+  B.set(`members/${user.uid}`, { name, email: user.email, status: isAdmin() ? "approved" : "pending", at: D.serverTimestamp() })
+    .catch(x => authScreen(`<div class="warn">Kunne ikke opprette: ${esc(x.code || x.message)}</div>`));
+}
+
+function renderWaiting() {
+  const rej = member.status === "rejected";
+  authScreen(`<p>${rej ? "Forespørselen din ble avvist." : "⏳ Venter på godkjenning fra admin."}</p>
+    <p style="color:var(--muted)">Innlogget som ${esc(user.email)}. ${rej ? "" : "Siden oppdateres automatisk når du er godkjent."}</p>
+    <button class="btn grey full" id="out">Logg ut</button>`);
+  document.getElementById("out").onclick = logout;
+}
+
+function logout() {
+  unsubs.forEach(u => u()); unsubs = []; watching = false;
+  memberUnsub?.(); memberUnsub = null;
+  A.signOut(auth);
+}
+
+// ---- Etter godkjenning ----
+function startApp() {
+  watching = true;
+  unsubs.push(D.onValue(D.query(R("chat"), D.limitToLast(150)), s => {
+    const v = s.val() || {};
+    chat = Object.entries(v).map(([id, m]) => ({ id, ...m })).sort((a, b) => (a.at || 0) - (b.at || 0));
+    render();
+  }));
+  unsubs.push(D.onValue(R(`lists/${user.uid}`), s => {
+    myList = s.val();
+    if (!myList && !seeded) { seeded = true; return seed(); }
+    render();
+  }));
+  if (isAdmin()) unsubs.push(D.onValue(R("members"), s => { members = s.val() || {}; render(); }));
+  refreshPushToken();
+}
+
+function seed(extra) {
+  const cats = extra ? PLAYER : GENERAL;
+  const base = `lists/${user.uid}/items`;
+  const u = {};
+  for (const [c, arr] of Object.entries(cats)) arr.forEach(t => { u[B.key(base)] = { c, t, d: false }; });
+  B.update(base, u);
+}
+
+const unread = () => chat.filter(m => m.uid !== user.uid && (m.at || 0) > seen).length;
+const pending = () => Object.values(members).filter(m => m.status === "pending").length;
+
+function render() {
+  if (!watching || !member || member.status !== "approved") return;
+  const a = document.activeElement;
+  const keep = a && a.dataset?.keep ? { k: a.dataset.keep, v: a.value, s: a.selectionStart } : null;
+  const openCats = new Set([...document.querySelectorAll("details[open]")].map(d => d.dataset.cat));
+  const firstRender = !document.getElementById("app");
+  const nearBottom = firstRender || tab !== "chat" || window.innerHeight + scrollY >= document.body.scrollHeight - 160;
+
+  if (tab === "chat" && document.visibilityState === "visible") { seen = Date.now(); localStorage.setItem("seen", seen); }
+  const un = tab === "chat" ? 0 : unread();
+  const pn = isAdmin() ? pending() : 0;
+  const tabs = [
+    ["chat", "💬 Chat", un], ["list", "🧳 Min liste", 0], ["cup", "🏆 Resultater", 0],
+    ...(isAdmin() ? [["members", "👥 Medlemmer", pn]] : []), ["menu", "⚙️", 0]
+  ].map(([k, l, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${l}${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
+
+  let progress = `<div class="bar" style="visibility:hidden"><div></div></div>`;
+  if (tab === "list" && myList) {
+    const its = Object.values(myList.items || {});
+    const d = its.filter(i => i.d).length;
+    progress = `<div>${d} av ${its.length} ferdig</div><div class="bar"><div style="width:${its.length ? 100 * d / its.length : 0}%"></div></div>`;
+  }
+  const body = tab === "chat" ? chatHtml() : tab === "list" ? listHtml() : tab === "cup" ? cupHtml() : tab === "members" ? membersHtml() : menuHtml();
+
+  $root.innerHTML = `<header><div class="top"><h1>💬 Foreldrechatten</h1><span style="font-size:.85rem;opacity:.9">${esc(member.name)}</span></div>
+    ${tab === "list" ? progress : ""}<nav>${tabs}</nav></header><main id="app">${body}</main>`;
+
+  document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); scrollTo(0, 0); });
+  if (tab === "chat") bindChat(nearBottom, firstRender);
+  else if (tab === "list") bindList(openCats, firstRender);
+  else if (tab === "cup") bindCup();
+  else if (tab === "members") bindMembers();
+  else bindMenu();
+
+  if (keep) {
+    const el = document.querySelector(`[data-keep="${CSS.escape(keep.k)}"]`);
+    if (el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch {} }
+  }
+}
+
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") render(); });
+
+// ---- Chat ----
+const fmtT = ms => ms ? new Date(ms).toLocaleString("nb-NO", { weekday: "short", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "";
+
+function chatHtml() {
+  const msgs = chat.map(m => `<div class="msg ${m.uid === user.uid ? "me" : ""}"><small>${m.uid === user.uid ? "Deg" : esc(m.name)} · ${fmtT(m.at)}${isAdmin() ? `<button class="x" data-mdel="${m.id}" title="Slett">×</button>` : ""}</small>${esc(m.text)}</div>`).join("");
+  return `<div class="chat">${msgs || `<p style="color:var(--muted)">Ingen meldinger ennå. Skriv den første!</p>`}</div>
+    <form id="cform"><textarea data-keep="msg" id="msg" placeholder="Skriv en melding …" maxlength="1000"></textarea><button class="btn">Send</button></form>`;
+}
+
+function bindChat(nearBottom, first) {
+  const f = document.getElementById("cform");
+  const ta = document.getElementById("msg");
+  const send = () => {
+    const text = ta.value.trim();
+    if (!text) return;
+    ta.value = "";
+    B.set(`chat/${B.key("chat")}`, { uid: user.uid, name: member.name, text, at: D.serverTimestamp() })
+      .catch(x => alert("Kunne ikke sende: " + (x.code || x.message)));
+  };
+  f.onsubmit = e => { e.preventDefault(); send(); };
+  document.querySelectorAll("[data-mdel]").forEach(b => b.onclick = () => confirm("Slette meldingen?") && B.remove(`chat/${b.dataset.mdel}`));
+  if (nearBottom) scrollTo(0, document.body.scrollHeight);
+}
+
+// ---- Pakkeliste (personlig) ----
+function listHtml() {
+  if (!myList) return `<p>Laster …</p>`;
+  const byCat = {};
+  for (const [id, it] of Object.entries(myList.items || {})) (byCat[it.c] ??= []).push({ id, ...it });
+  const cats = Object.keys(byCat).sort((x, y) => {
+    const ix = CAT_ORDER.indexOf(x), iy = CAT_ORDER.indexOf(y);
+    return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy);
+  });
+  const html = cats.map(c => {
+    const arr = byCat[c], n = arr.filter(i => i.d).length;
+    return `<details data-cat="${esc(c)}"><summary><span>${esc(c)}</span><small>${n}/${arr.length}</small></summary><ul>
+      ${arr.map(i => `<li class="${i.d ? "done" : ""}"><input type="checkbox" id="c-${i.id}" data-id="${i.id}" ${i.d ? "checked" : ""}>
+        <label for="c-${i.id}">${esc(i.t)}</label><button class="x" data-del="${i.id}" title="Fjern">×</button></li>`).join("")}
+      </ul><form class="add" data-cat="${esc(c)}"><input data-keep="add-${esc(c)}" placeholder="Legg til …" required><button class="btn">+</button></form></details>`;
+  }).join("");
+  return html + `<form class="card add" id="newcat" style="padding-top:14px"><input data-keep="newcat" placeholder="Ny kategori …" required><button class="btn">+</button></form>
+    ${byCat["🤾 Håndballutstyr"] ? "" : `<button class="btn grey full" id="addplayer" style="margin-bottom:6px">🤾 Legg til håndballutstyr</button>`}
+    <button class="btn grey full" id="reset">Nullstill avkrysninger</button>`;
+}
+
+function bindList(openCats, first) {
+  const base = `lists/${user.uid}/items`;
+  document.querySelectorAll("details").forEach(d => { if (first || openCats.has(d.dataset.cat)) d.open = true; });
+  document.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => B.set(`${base}/${cb.dataset.id}/d`, cb.checked));
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => B.remove(`${base}/${b.dataset.del}`));
+  document.querySelectorAll("form.add[data-cat]").forEach(f => f.onsubmit = e => {
+    e.preventDefault();
+    const t = f.querySelector("input").value.trim();
+    if (t) { f.querySelector("input").value = ""; B.set(`${base}/${B.key(base)}`, { c: f.dataset.cat, t, d: false }); }
+  });
+  const nc = document.getElementById("newcat");
+  if (nc) nc.onsubmit = e => {
+    e.preventDefault();
+    const c = nc.querySelector("input").value.trim();
+    const t = prompt(`Første punkt i «${c}»:`);
+    if (c && t) B.set(`${base}/${B.key(base)}`, { c, t: t.trim(), d: false });
+    nc.querySelector("input").value = "";
+  };
+  const ap = document.getElementById("addplayer");
+  if (ap) ap.onclick = () => seed(true);
+  const rs = document.getElementById("reset");
+  if (rs) rs.onclick = () => {
+    if (!confirm("Fjerne alle avkrysninger i listen?")) return;
+    const u = {};
+    for (const id of Object.keys(myList.items || {})) u[`${id}/d`] = false;
+    B.update(base, u);
+  };
+}
+
+// ---- Medlemmer (admin) ----
+function membersHtml() {
+  const arr = Object.entries(members).map(([uid, m]) => ({ uid, ...m }));
+  const group = (st, title) => {
+    const g = arr.filter(m => m.status === st);
+    if (!g.length) return "";
+    return `<h3 style="margin:14px 4px 6px">${title} (${g.length})</h3><div class="card">${g.map(m => `<div class="row"><div class="grow"><b>${esc(m.name)}</b><small>${esc(m.email)}</small></div>
+      ${st !== "approved" ? `<button class="btn ok" data-st="approved" data-u="${m.uid}">Godkjenn</button>` : ""}
+      ${st === "pending" ? `<button class="btn red" data-st="rejected" data-u="${m.uid}">Avvis</button>` : ""}
+      ${st === "approved" && m.uid !== user.uid ? `<button class="btn grey" data-st="rejected" data-u="${m.uid}">Fjern tilgang</button>` : ""}</div>`).join("")}</div>`;
+  };
+  return (group("pending", "Venter på godkjenning") + group("approved", "Medlemmer") + group("rejected", "Avvist")) || `<p style="color:var(--muted)">Ingen medlemmer ennå.</p>`;
+}
+
+function bindMembers() {
+  document.querySelectorAll("[data-st]").forEach(b => b.onclick = () => B.set(`members/${b.dataset.u}/status`, b.dataset.st).catch(x => alert(x.code || x.message)));
+}
+
+// ---- Meny / varsler ----
+const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+function menuHtml() {
+  const perm = "Notification" in window ? Notification.permission : "unsupported";
+  const hint = isIOS() && !standalone() ? `<div class="warn">På iPhone må appen først legges på hjemskjermen: trykk Del-ikonet i Safari → <b>Legg til på Hjem-skjerm</b>, og åpne appen derfra.</div>` : "";
+  return `<div class="card" style="padding:14px"><h3 style="margin-top:0">🔔 Varsler</h3>${hint}
+    <p style="color:var(--muted)">Status: ${perm === "granted" ? "på ✅" : perm === "denied" ? "blokkert i nettleseren" : perm === "unsupported" ? "støttes ikke her" : "ikke slått på"}</p>
+    ${pushMsg ? `<div class="warn">${esc(pushMsg)}</div>` : ""}
+    <button class="btn full" id="pushon" style="margin-bottom:0">Slå på varsler</button></div>
+    <div class="card" style="padding:14px"><p style="margin-top:0">Innlogget som <b>${esc(member.name)}</b><br><small style="color:var(--muted)">${esc(user.email)}</small></p>
+    <button class="btn grey full" id="out" style="margin-bottom:0">Logg ut</button></div>`;
+}
+
+function bindMenu() {
+  document.getElementById("pushon").onclick = enablePush;
+  document.getElementById("out").onclick = logout;
+}
+
+async function getFcmToken() {
+  const M = await import(`${G}/firebase-messaging.js`);
+  if (!(await M.isSupported())) throw new Error("Varsler støttes ikke i denne nettleseren. På iPhone: legg appen på hjemskjermen først.");
+  const reg = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+  await navigator.serviceWorker.ready;
+  return M.getToken(M.getMessaging(fbApp), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+}
+
+async function enablePush() {
+  pushMsg = "";
+  try {
+    if (!("Notification" in window)) throw new Error("Varsler støttes ikke her. På iPhone: legg appen på hjemskjermen først.");
+    const p = await Notification.requestPermission();
+    if (p !== "granted") throw new Error("Du må tillate varsler for å få dem.");
+    const t = await getFcmToken();
+    if (!t) throw new Error("Fikk ikke varsel-token.");
+    await B.set(`tokens/${user.uid}/${t}`, true);
+    pushMsg = "Varsler er slått på ✅";
+  } catch (x) { pushMsg = x.message || String(x); }
+  render();
+}
+
+async function refreshPushToken() {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try { const t = await getFcmToken(); if (t) B.set(`tokens/${user.uid}/${t}`, true); } catch {}
+}
+
+// ---- Resultater fra norden-cup.se (CupManager REST-API, hentes direkte fra nettleseren) ----
+const CUP_API = "https://norden-cup.se/rest/results_api/call";
+const CUP_TID = 76037575, CUP_CAT = 76037774, CUP_TEAM_ID = 81287393;
+const CUP_Q = `Category({categoryId:${CUP_CAT},tournamentId:${CUP_TID}}){stages:[{name:{},divisions:[{matches:[{home:{},away:{},result:{},arena:{}}]}]}]}`;
+const CUP_TEAM = /n[æe]rb[øo]/i;
+let cupTry = 0, cupBusy = false, cupMsg = "", cupOnly = false, cupDbgOpen = false, cupAt = 0;
+let cupDivs = (() => { try { return JSON.parse(localStorage.getItem("cupDivs") || "null"); } catch { return null; } })();
+if (cupDivs) cupAt = +localStorage.getItem("cupAt") || 0;
+
+const first = v => (v && typeof v === "object" ? Object.values(v).find(x => typeof x === "string") || "" : v || "");
+
+function resolveCup(json) {
+  const R = json.responses;
+  const get = x => { for (let i = 0; x && typeof x === "object" && x.href && i < 10; i++) x = R[x.href]?.entity; return x; };
+  const root = get({ href: `Category({categoryId:${CUP_CAT},tournamentId:${CUP_TID}})` });
+  const stages = get(root.stages) || [];
+  const divs = [];
+  for (const sRef of stages) {
+    const st = get(sRef); if (!st) continue;
+    for (const dRef of get(st.divisions) || []) {
+      const d = get(dRef); if (!d) continue;
+      const matches = (get(d.matches) || []).map(get).filter(Boolean).map(m => {
+        const h = get(m.home) || {}, a = get(m.away) || {}, r = get(m.result) || {}, ar = get(m.arena) || {};
+        return {
+          id: m.id, start: m.start, live: !!(m.live || r.live), fin: !!(m.finished || r.finished),
+          h: first(h.name), a: first(a.name), hid: h.id, aid: a.id,
+          hg: r.homeGoals, ag: r.awayGoals, arena: first(ar.completeName),
+        };
+      }).sort((x, y) => x.start - y.start);
+      divs.push({ id: d.id, name: first(d.name), type: d.__typename, matches });
+    }
+  }
+  return divs;
+}
+
+async function refreshCup() {
+  if (cupBusy) return;
+  cupBusy = true; cupMsg = ""; if (tab === "cup") render();
+  try {
+    const url = `${CUP_API}?_=${Date.now()}&call=${encodeURIComponent(CUP_Q)}&lang=sv&tournamentId=${CUP_TID}`;
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 20000);
+    const r = await fetch(url, { signal: ac.signal }).finally(() => clearTimeout(to));
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    cupDivs = resolveCup(await r.json());
+    cupAt = Date.now();
+    localStorage.setItem("cupDivs", JSON.stringify(cupDivs)); localStorage.setItem("cupAt", cupAt);
+  } catch (e) {
+    // Reserve: filen som GitHub Actions oppdaterer hvert 5. minutt
+    try {
+      const j = await (await fetch(`data/results.json?_=${Date.now()}`)).json();
+      if (j.at > cupAt) { cupDivs = j.divs; cupAt = j.at; localStorage.setItem("cupDivs", JSON.stringify(cupDivs)); localStorage.setItem("cupAt", cupAt); }
+      cupMsg = "";
+    } catch { cupMsg = "Kunne ikke hente fra norden-cup.se: " + (e.message || e); }
+  }
+  cupBusy = false; if (tab === "cup") render();
+}
+
+const isNb = m => m.hid === CUP_TEAM_ID || m.aid === CUP_TEAM_ID || CUP_TEAM.test(m.h + " " + m.a);
+
+function standings(ms) {
+  const t = {};
+  const row = n => (t[n] ||= { n, p: 0, w: 0, d: 0, l: 0, f: 0, a: 0 });
+  for (const m of ms) {
+    const H = row(m.h), A = row(m.a);
+    if (!m.fin) continue;
+    H.p++; A.p++; H.f += m.hg; H.a += m.ag; A.f += m.ag; A.a += m.hg;
+    if (m.hg > m.ag) { H.w++; A.l++; } else if (m.hg < m.ag) { A.w++; H.l++; } else { H.d++; A.d++; }
+  }
+  return Object.values(t).map(x => ({ ...x, pts: x.w * 2 + x.d })).sort((a, b) => b.pts - a.pts || (b.f - b.a) - (a.f - a.a) || b.f - a.f);
+}
+
+const fmtDay = ms => new Date(ms).toLocaleDateString("nb-NO", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Stockholm" });
+const fmtTime = ms => new Date(ms).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" });
+
+function cupRow(m) {
+  const score = m.live || m.fin ? `${m.hg}–${m.ag}` : "";
+  const st = m.live ? `<span style="color:#d00;font-weight:700"> ● LIVE</span>` : "";
+  return `<div class="card match"${isNb(m) ? ` style="background:#eef5ff"` : ""}><div class="time">${fmtTime(m.start)}</div>
+    <div class="info"><b>${esc(m.h)} – ${esc(m.a)}</b>${st}<small>${esc(fmtDay(m.start))}${m.arena ? " · " + esc(m.arena) : ""}</small></div>
+    <div style="font-weight:700">${score}</div></div>`;
+}
+
+function cupList(ms) {
+  let out = "", day = "";
+  for (const m of ms) {
+    const d = fmtDay(m.start);
+    if (d !== day) { day = d; out += `<div class="day">${esc(d)}</div>`; }
+    out += cupRow(m);
+  }
+  return out;
+}
+
+function cupHtml() {
+  let body = "";
+  if (!cupDivs) body = `<p style="color:var(--muted)">${cupBusy ? "Henter …" : "Ingen data hentet ennå. Trykk «Oppdater»."}</p>`;
+  else if (cupOnly) {
+    const ms = cupDivs.flatMap(d => d.matches).filter(isNb).sort((a, b) => a.start - b.start);
+    body = ms.length ? cupList(ms) : `<p style="color:var(--muted)">Ingen Nærbø-kamper funnet.</p>`;
+  } else {
+    const nbDiv = cupDivs.find(d => d.matches.some(isNb) && d.type === "Conference");
+    const own = cupDivs.flatMap(d => d.matches).filter(isNb).sort((a, b) => a.start - b.start);
+    if (own.length) body += `<h3 style="margin:14px 0 4px">Nærbø IL</h3>` + cupList(own);
+    for (const d of cupDivs) {
+      if (!d.matches.length) continue;
+      const tbl = d.type === "Conference" ? `<table style="width:100%;font-size:.85rem;border-collapse:collapse;margin:6px 0"><tr style="text-align:left;color:var(--muted)"><th>Lag</th><th>K</th><th>V</th><th>U</th><th>T</th><th>Mål</th><th>P</th></tr>${standings(d.matches).map(r =>
+        `<tr${CUP_TEAM.test(r.n) ? ` style="font-weight:700;background:#eef5ff"` : ""}><td>${esc(r.n)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.f}–${r.a}</td><td>${r.pts}</td></tr>`).join("")}</table>` : "";
+      body += `<details class="card" style="margin-top:10px" ${d === nbDiv ? "open" : ""}><summary style="padding:10px 14px;font-weight:700">${esc(d.name)} <small style="color:var(--muted)">${d.matches.length} kamper</small></summary><div style="padding:0 10px 10px">${tbl}${cupList(d.matches)}</div></details>`;
+    }
+  }
+  const at = cupAt ? new Date(cupAt).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" }) : "–";
+  return `<div class="card" style="padding:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="btn" id="cup-refresh" ${cupBusy ? "disabled" : ""}>↻ Oppdater</button>
+      <span style="color:var(--muted);font-size:.85rem">Sist: ${at} · Flickor 14 Elit A · oppdateres hvert 30. sek</span>
+      <label style="flex-basis:100%"><input type="checkbox" id="cup-only" ${cupOnly ? "checked" : ""}> Bare Nærbø</label>
+    </div>
+    ${cupMsg ? `<div class="warn">${esc(cupMsg)}</div>` : ""}
+    ${body}`;
+}
+
+function bindCup() {
+  document.getElementById("cup-refresh").onclick = refreshCup;
+  document.getElementById("cup-only").onchange = e => { cupOnly = e.target.checked; render(); };
+  if (!cupBusy && Date.now() - cupTry > 30000) { cupTry = Date.now(); setTimeout(refreshCup, 0); }
+}
+
+setInterval(() => { if (tab === "cup" && !document.hidden) refreshCup(); }, 30000);
+
+
+
+// ---- Oppstart ----
+A.onAuthStateChanged(auth, u => {
+  user = u;
+  if (!u) { memberUnsub?.(); watching = false; member = undefined; return renderLogin(); }
+  watchMember();
+});
+
+if (A.isSignInWithEmailLink(auth, location.href)) {
+  const email = localStorage.getItem("myEmail");
+  finishLink(location.href, email);
+}
+</script>
+</body>
+</html>
