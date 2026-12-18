@@ -10,6 +10,13 @@
         ".validate": "newData.hasChildren(['name', 'email', 'status']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('email').isString() && newData.child('email').val().length <= 100 && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected')"
       }
     },
+    "events": {
+      ".read": "auth != null && root.child('members/' + auth.uid + '/status').val() === 'approved'",
+      "$id": {
+        ".write": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase() === 'sigbjorn.lerbrekk@lyse.net'",
+        ".validate": "newData.hasChildren(['date', 'title']) && newData.child('title').isString() && newData.child('title').val().length <= 80"
+      }
+    },
     "chat": {
       ".read": "auth != null && root.child('members/' + auth.uid + '/status').val() === 'approved'",
       "$id": {

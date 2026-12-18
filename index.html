@@ -130,7 +130,7 @@ let user = null, member = undefined;
 let chat = [], myList = null, members = {};
 let unsubs = [], watching = false, seeded = false;
 let seen = +localStorage.getItem("seen") || 0;
-let pushMsg = "", resPref = "all";
+let pushMsg = "", resPref = "all", events = {}, dayOff = 0;
 const isAdmin = () => !!user && user.email.toLowerCase() === ADMIN_EMAIL;
 const B = {
   set: (p, v) => D.set(R(p), v),
@@ -269,6 +269,7 @@ function startApp() {
     chat = Object.entries(v).map(([id, m]) => ({ id, ...m })).sort((a, b) => (a.at || 0) - (b.at || 0));
     render();
   }));
+  unsubs.push(D.onValue(R("events"), s => { events = s.val() || {}; if (tab === "today" || tab === "prog") render(); }));
   unsubs.push(D.onValue(R(`prefs/${user.uid}`), s => { resPref = s.val() || "all"; if (tab === "menu") render(); }));
   unsubs.push(D.onValue(R(`lists/${user.uid}`), s => {
     myList = s.val();
@@ -302,8 +303,8 @@ function render() {
   const un = tab === "chat" ? 0 : unread();
   const pn = isAdmin() ? pending() : 0;
   const tabs = [
-    ["chat", "💬 Chat", un], ["list", "🧳 Min liste", 0], ["cup", "🏆 Resultater", 0], ["info", "ℹ️ Info", 0], ["log", "📜 Logg", 0],
-    ...(isAdmin() ? [["members", "👥 Medlemmer", pn]] : []), ["menu", "⚙️", 0]
+    ["chat", "💬 Chat", un], ["list", "🧳 Min liste", 0], ["cup", "🏆 Resultater", 0], ["today", "📅 I dag", 0], ["info", "ℹ️ Info", 0], ["log", "📜 Logg", 0],
+    ...(isAdmin() ? [["members", "👥 Medlemmer", pn], ["prog", "🗓️ Program", 0]] : []), ["menu", "⚙️", 0]
   ].map(([k, l, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${l}${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
 
   let progress = `<div class="bar" style="visibility:hidden"><div></div></div>`;
@@ -312,7 +313,7 @@ function render() {
     const d = its.filter(i => i.d).length;
     progress = `<div>${d} av ${its.length} ferdig</div><div class="bar"><div style="width:${its.length ? 100 * d / its.length : 0}%"></div></div>`;
   }
-  const body = tab === "chat" ? chatHtml() : tab === "list" ? listHtml() : tab === "cup" ? cupHtml() : tab === "info" ? infoHtml() : tab === "log" ? logHtml() : tab === "members" ? membersHtml() : menuHtml();
+  const body = tab === "chat" ? chatHtml() : tab === "list" ? listHtml() : tab === "cup" ? cupHtml() : tab === "today" ? todayHtml() : tab === "prog" && isAdmin() ? progHtml() : tab === "info" ? infoHtml() : tab === "log" ? logHtml() : tab === "members" ? membersHtml() : menuHtml();
 
   $root.innerHTML = `<header><div class="top"><h1>💬 Foreldrechatten</h1><span style="font-size:.85rem;opacity:.9">${esc(member.name)}</span></div>
     ${tab === "list" ? progress : ""}<nav>${tabs}</nav></header><main id="app">${body}</main>`;
@@ -322,6 +323,8 @@ function render() {
   else if (tab === "list") bindList(openCats, firstRender);
   else if (tab === "cup") bindCup();
   else if (tab === "members") bindMembers();
+  else if (tab === "today") bindToday();
+  else if (tab === "prog" && isAdmin()) bindProg();
   else if (tab === "info" || tab === "log") {}
   else bindMenu();
 
@@ -425,6 +428,58 @@ function bindMembers() {
   document.querySelectorAll("[data-st]").forEach(b => b.onclick = () => B.set(`members/${b.dataset.u}/status`, b.dataset.st).catch(x => alert(x.code || x.message)));
 }
 
+// ---- I dag og Program ----
+const TZ = "Europe/Stockholm";
+const dayKey = ms => new Date(ms).toLocaleDateString("sv-SE", { timeZone: TZ });
+const hhmm = ms => new Date(ms).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+const keyLabel = k => new Date(k + "T12:00:00Z").toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+function todayHtml() {
+  const key = dayKey(Date.now() + dayOff * 86400000);
+  const items = [];
+  for (const m of (cupDivs || []).flatMap(d => d.matches).filter(isNb)) {
+    if (dayKey(m.start) === key) items.push({ t: hhmm(m.start), html: `<b>🤾 ${esc(m.h)} – ${esc(m.a)}</b><small>${m.arena ? esc(m.arena) : "Hall kommer"}</small>` });
+  }
+  for (const e of Object.values(events)) {
+    if (e.date === key) items.push({ t: e.time || "", html: `<b>${esc(e.title)}</b>${e.note ? `<small>${esc(e.note)}</small>` : ""}` });
+  }
+  items.sort((a, b) => a.t.localeCompare(b.t));
+  const rows = items.map(i => `<div class="card match"><div class="time">${i.t || "Hele dagen"}</div><div class="info">${i.html}</div></div>`).join("");
+  const nav = `<div class="card" style="padding:10px;display:flex;gap:8px;align-items:center;justify-content:space-between"><button class="btn grey" id="dprev">‹</button><b style="text-transform:capitalize;text-align:center">${esc(keyLabel(key))}${dayOff === 0 ? " (i dag)" : ""}</b><button class="btn grey" id="dnext">›</button></div>`;
+  const note = cupDivs ? "" : `<p style="color:var(--muted)">${cupBusy ? "Henter kampprogram …" : "Kampprogram ikke hentet ennå."}</p>`;
+  return nav + note + (rows || `<p style="color:var(--muted);padding:0 4px">Ingenting planlagt denne dagen.</p>`);
+}
+
+function bindToday() {
+  document.getElementById("dprev").onclick = () => { dayOff--; render(); };
+  document.getElementById("dnext").onclick = () => { dayOff++; render(); };
+  if (!cupBusy && Date.now() - cupTry > 30000) { cupTry = Date.now(); setTimeout(refreshCup, 0); }
+}
+
+function progHtml() {
+  const list = Object.entries(events).map(([id, e]) => ({ id, ...e })).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+  return `<div class="card" style="padding:14px"><h3 style="margin-top:0">Legg til i programmet</h3>
+    <p style="color:var(--muted);margin-top:0;font-size:.9rem">Vises for alle foreldre under 📅 I dag på riktig dato.</p>
+    <form id="pform" style="display:flex;flex-direction:column;gap:8px">
+      <input type="date" id="pd" required value="${esc(dayKey(Date.now()))}">
+      <input type="time" id="pt">
+      <input id="pn" placeholder="Hva? F.eks. Felles middag" maxlength="80" required>
+      <input id="pc" placeholder="Sted/notat (valgfritt)" maxlength="200">
+      <button class="btn full">Legg til</button></form></div>
+    ${list.map(e => `<div class="card"><div class="row"><div class="grow"><b>${esc(e.title)}</b><small>${esc(keyLabel(e.date))}${e.time ? " kl. " + esc(e.time) : ""}${e.note ? " · " + esc(e.note) : ""}</small></div><button class="x" data-edel="${e.id}" title="Slett">×</button></div></div>`).join("") || `<p style="color:var(--muted)">Ingenting lagt inn ennå.</p>`}`;
+}
+
+function bindProg() {
+  document.getElementById("pform").onsubmit = async e => {
+    e.preventDefault();
+    const date = document.getElementById("pd").value, time = document.getElementById("pt").value;
+    const title = document.getElementById("pn").value.trim(), note = document.getElementById("pc").value.trim();
+    if (!date || !title) return;
+    try { await B.set(`events/${B.key("events")}`, { date, time, title, note }); } catch (x) { alert("Kunne ikke lagre: " + (x.code || x.message)); }
+  };
+  document.querySelectorAll("[data-edel]").forEach(b => b.onclick = () => confirm("Slette?") && B.remove(`events/${b.dataset.edel}`));
+}
+
 // ---- Info ----
 function infoHtml() {
   const sec = (t, h) => `<div class="card" style="padding:14px"><h3 style="margin-top:0">${t}</h3>${h}</div>`;
@@ -432,6 +487,7 @@ function infoHtml() {
   return sec("🏆 Om Norden Cup", `<p style="margin-top:0">Norden Cup er en inbudt turnering i Göteborg for de beste ungdomslagene i Norden, ofte omtalt som uoffisielt nordisk mesterskap. Det spilles i flere aldersklasser for jenter og gutter, fra 12 år (Open) opp til 15/16 år.</p>
     ${ul(["<b>Når:</b> 27.–30. desember 2026", "<b>Hvor:</b> Göteborg. Spilles i tolv haller på fem steder: Valhalla Sport (hovedsenter), Lundbystrand, Serneke Arena, Lillekärrshallen og Kärra Sporthall.", "<b>Vårt lag:</b> Nærbø IL i klassen F14 Elit A (jenter født 2012 eller senere, 2×20 min)"])}
     <p style="margin-bottom:0"><a href="https://www.norden-cup.se" target="_blank" rel="noopener">www.norden-cup.se</a> · <a href="https://norden-cup.se/2026,sv/" target="_blank" rel="noopener">turneringssiden for 2026</a></p>`)
+  + sec("📅 I dag", `<p style="margin:0">Fanen viser Nærbø sine kamper med klokkeslett og hall for dagen, pluss andre ting som er lagt inn, som felles middag. Bruk pilene for å se andre dager.</p>`)
   + sec("📍 Spillesteder", `<p style="margin-top:0">Kampene spilles i tolv haller på fem steder. Trykk for kart:</p>
     ${ul(["Valhalla Sport (hovedsenter og cupkontor)", "Lundby Strand", "Serneke Arena", "Lillekärrshallen (Lillekärr Norra 193, Hisings Kärra)", "Kärra Sporthall"].map(n => `<a href="https://www.google.com/maps/search/${encodeURIComponent(n.replace(/ \(.*/, "") + " Göteborg")}" target="_blank" rel="noopener">${n}</a>`))}
     <p style="margin-bottom:0;font-size:.9rem;color:var(--muted)">Hvilken hall en kamp spilles i, står i 🏆 Resultater.</p>`)
@@ -463,6 +519,7 @@ function infoHtml() {
 // ---- Logg ----
 const CHANGELOG = [
   ["Desember 2026 (nyest først)", [
+    "📅 Ny fane «I dag» med dagens kamper og avtaler, og «Program» der admin legger inn avtaler",
     "📍 Info: spillesteder med kartlenker, kampdagen og lenker til arrangøren",
     "📜 Logg-fane og utvidet Info-fane",
     "ℹ️ Info-fane med om turneringen, funksjoner og personvern",
