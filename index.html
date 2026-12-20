@@ -478,8 +478,9 @@ const kr = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
 
 function dinnerHtml() {
   const info = `<div class="card" style="padding:14px"><h3 style="margin-top:0">🍝 Middag 26. desember: Restaurant Angelos</h3>
-    <p style="margin:0 0 8px">Alt er bestilt. Se innlegget til Olav Eltervåg på Hoopit. Ser du noe feil i bestillingen din under, gi beskjed til Olav.</p>
-    <p style="margin:0"><b>Betaling:</b> restauranten ber om at det betales med ett kort siden det er så mange gjester.</p></div>`;
+    <p style="margin:0 0 8px"><b>Tid:</b> kl. 19:00<br><b>Sted:</b> <a href="https://www.google.com/maps/search/Sten+Sturegatan+17+412+52+Gothenburg" target="_blank" rel="noopener">Sten Sturegatan 17, 412 52 Gothenburg</a></p>
+    <p style="margin:0 0 8px">Alt er bestilt. Ser du noe feil i bestillingen din under, gi beskjed til Olav.</p>
+    <p style="margin:0"><b>Betaling:</b> restauranten ber om at det betales med ett kort siden det er så mange gjester. Vi kommer tilbake til hvordan dette løses.</p></div>`;
   const adm = isAdmin() ? `<div class="card" style="padding:14px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dvis" ${dinnerVisible ? "checked" : ""}> Synlig for alle foreldre</label>
     <p style="color:var(--muted);font-size:.85rem;margin:6px 0 0">${dinnerVisible ? "Alle godkjente ser denne siden." : "Foreløpig bare synlig for deg."}</p>
     <button class="btn grey full" id="dedit" style="margin:8px 0 0">${dinner && !dinnerEdit ? "Endre bestillingen" : "Avbryt"}</button></div>` : "";
