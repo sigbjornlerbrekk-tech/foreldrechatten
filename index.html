@@ -131,7 +131,7 @@ let chat = [], myList = null, members = {};
 let unsubs = [], watching = false, seeded = false;
 let seen = +localStorage.getItem("seen") || 0;
 let pushMsg = "", resPref = "all", events = {}, dayOff = 0;
-const isAdmin = () => !!user && user.email.toLowerCase() === ADMIN_EMAIL;
+const isAdmin = () => !!user && user.emailVerified && user.email.toLowerCase() === ADMIN_EMAIL;
 const B = {
   set: (p, v) => D.set(R(p), v),
   update: (p, v) => D.update(R(p), v),
@@ -173,6 +173,11 @@ function renderLogin(err = "") {
     <p style="color:var(--muted);font-size:.9rem">Du får en innloggingslenke på e-post (ingen passord). Etterpå må admin godkjenne deg.</p>
     <button class="btn full" id="go">Send innloggingslenke</button>
     <button class="btn grey full" id="google">Logg inn med Google</button>
+    <details style="box-shadow:none"><summary style="padding:8px 0">Logg inn med passord</summary>
+      <input id="pe" type="email" autocomplete="email" style="width:100%;margin-bottom:6px" placeholder="E-post">
+      <input id="pp" type="password" autocomplete="current-password" style="width:100%" placeholder="Passord (minst 6 tegn)">
+      <button class="btn full" id="pwin">Logg inn</button><button class="btn grey full" id="pwnew">Opprett bruker med passord</button>
+      <p style="color:var(--muted);font-size:.85rem">Bruk dette hvis e-postlenken ikke kommer fram og du ikke har Google-konto. Du må fortsatt godkjennes av admin.</p></details>
     <details style="box-shadow:none"><summary style="padding:8px 0">Har du allerede fått en lenke?</summary>
       <input id="lnk" style="width:100%" placeholder="Lim inn lenken fra e-posten"><button class="btn grey full" id="golnk">Logg inn med lenke</button></details>`);
   document.getElementById("go").onclick = async () => {
@@ -190,6 +195,19 @@ function renderLogin(err = "") {
     } catch (x) { renderLogin("Kunne ikke sende: " + (x.code || x.message)); }
   };
   bindLink(localStorage.getItem("myEmail"));
+  const pw = create => async () => {
+    const n = document.getElementById("n").value.trim(), e = document.getElementById("pe").value.trim(), p = document.getElementById("pp").value;
+    if (!e || !p) return alert("Fyll inn e-post og passord");
+    if (create && !n) return alert("Fyll inn navnet ditt øverst");
+    if (n) localStorage.setItem("myName", n);
+    try { await (create ? A.createUserWithEmailAndPassword : A.signInWithEmailAndPassword)(auth, e, p); }
+    catch (x) {
+      const m = { "auth/email-already-in-use": "Denne e-posten har allerede en bruker. Bruk «Logg inn».", "auth/weak-password": "Passordet må ha minst 6 tegn.", "auth/invalid-credential": "Feil e-post eller passord.", "auth/operation-not-allowed": "Passordinnlogging er ikke slått på ennå." };
+      renderLogin(m[x.code] || ("Feil: " + (x.code || x.message)));
+    }
+  };
+  document.getElementById("pwin").onclick = pw(false);
+  document.getElementById("pwnew").onclick = pw(true);
   document.getElementById("google").onclick = async () => {
     const n = document.getElementById("n").value.trim();
     if (n) localStorage.setItem("myName", n);
