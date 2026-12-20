@@ -17,6 +17,16 @@
         ".validate": "newData.hasChildren(['date', 'title']) && newData.child('title').isString() && newData.child('title').val().length <= 80"
       }
     },
+    "dinner": {
+      "visible": {
+        ".read": "auth != null && root.child('members/' + auth.uid + '/status').val() === 'approved'",
+        ".write": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase() === 'sigbjorn.lerbrekk@lyse.net'"
+      },
+      "data": {
+        ".read": "auth != null && root.child('members/' + auth.uid + '/status').val() === 'approved' && (root.child('dinner/visible').val() === true || (auth.token.email_verified === true && auth.token.email.toLowerCase() === 'sigbjorn.lerbrekk@lyse.net'))",
+        ".write": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase() === 'sigbjorn.lerbrekk@lyse.net'"
+      }
+    },
     "chat": {
       ".read": "auth != null && root.child('members/' + auth.uid + '/status').val() === 'approved'",
       "$id": {

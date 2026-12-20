@@ -130,7 +130,7 @@ let user = null, member = undefined;
 let chat = [], myList = null, members = {};
 let unsubs = [], watching = false, seeded = false;
 let seen = +localStorage.getItem("seen") || 0;
-let pushMsg = "", resPref = "all", events = {}, dayOff = 0;
+let pushMsg = "", resPref = "all", events = {}, dayOff = 0, dinner = null, dinnerVisible = false, dinnerUnsub = null, dinnerEdit = false;
 const isAdmin = () => !!user && user.emailVerified && user.email.toLowerCase() === ADMIN_EMAIL;
 const B = {
   set: (p, v) => D.set(R(p), v),
@@ -287,6 +287,14 @@ function startApp() {
     chat = Object.entries(v).map(([id, m]) => ({ id, ...m })).sort((a, b) => (a.at || 0) - (b.at || 0));
     render();
   }));
+  unsubs.push(D.onValue(R("dinner/visible"), s => {
+    dinnerVisible = s.val() === true;
+    dinnerUnsub?.(); dinnerUnsub = null;
+    if (dinnerVisible || isAdmin()) dinnerUnsub = D.onValue(R("dinner/data"), d => { dinner = d.val(); if (tab === "dinner") render(); }, () => {});
+    else dinner = null;
+    render();
+  }, () => {}));
+  unsubs.push(() => { dinnerUnsub?.(); dinnerUnsub = null; });
   unsubs.push(D.onValue(R("events"), s => { events = s.val() || {}; if (tab === "today" || tab === "prog") render(); }));
   unsubs.push(D.onValue(R(`prefs/${user.uid}`), s => { resPref = s.val() || "all"; if (tab === "menu") render(); }));
   unsubs.push(D.onValue(R(`lists/${user.uid}`), s => {
@@ -322,6 +330,7 @@ function render() {
   const pn = isAdmin() ? pending() : 0;
   const tabs = [
     ["chat", "💬 Chat", un], ["today", "📅 I dag", 0], ["list", "🧳 Min liste", 0], ["cup", "🏆 Resultater", 0], ["info", "ℹ️ Info", 0], ["log", "📜 Logg", 0],
+    ...(isAdmin() || dinnerVisible ? [["dinner", "🍝 Middag", 0]] : []),
     ...(isAdmin() ? [["members", "👥 Medlemmer", pn], ["prog", "🗓️ Program", 0]] : []), ["menu", "⚙️", 0]
   ].map(([k, l, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${l}${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
 
@@ -331,7 +340,7 @@ function render() {
     const d = its.filter(i => i.d).length;
     progress = `<div>${d} av ${its.length} ferdig</div><div class="bar"><div style="width:${its.length ? 100 * d / its.length : 0}%"></div></div>`;
   }
-  const body = tab === "chat" ? chatHtml() : tab === "list" ? listHtml() : tab === "cup" ? cupHtml() : tab === "today" ? todayHtml() : tab === "prog" && isAdmin() ? progHtml() : tab === "info" ? infoHtml() : tab === "log" ? logHtml() : tab === "members" ? membersHtml() : menuHtml();
+  const body = tab === "chat" ? chatHtml() : tab === "list" ? listHtml() : tab === "cup" ? cupHtml() : tab === "today" ? todayHtml() : tab === "dinner" && (isAdmin() || dinnerVisible) ? dinnerHtml() : tab === "prog" && isAdmin() ? progHtml() : tab === "info" ? infoHtml() : tab === "log" ? logHtml() : tab === "members" ? membersHtml() : menuHtml();
 
   $root.innerHTML = `<header><div class="top"><h1>💬 Foreldrechatten</h1><span style="font-size:.85rem;opacity:.9">${esc(member.name)}</span></div>
     ${tab === "list" ? progress : ""}<nav>${tabs}</nav></header><main id="app">${body}</main>`;
@@ -342,6 +351,7 @@ function render() {
   else if (tab === "cup") bindCup();
   else if (tab === "members") bindMembers();
   else if (tab === "today") bindToday();
+  else if (tab === "dinner" && (isAdmin() || dinnerVisible)) bindDinner();
   else if (tab === "prog" && isAdmin()) bindProg();
   else if (tab === "info" || tab === "log") {}
   else bindMenu();
@@ -446,6 +456,57 @@ function bindMembers() {
   document.querySelectorAll("[data-st]").forEach(b => b.onclick = () => B.set(`members/${b.dataset.u}/status`, b.dataset.st).catch(x => alert(x.code || x.message)));
 }
 
+// ---- Middag ----
+function parseDinner(txt) {
+  const orders = []; let portions = null, sum = null;
+  const num = t => +String(t).replace(/[\s\u00a0]/g, "");
+  for (const block of txt.replace(/\r/g, "").split(/\n\s*\n/)) {
+    const lines = block.split("\n").map(l => l.trim()).filter(Boolean);
+    const pm = block.match(/Totalt antall porsjoner:\s*([\d\s\u00a0]+)/i), sm = block.match(/Totalsum:\s*([\d\s\u00a0]+)/i);
+    if (pm) portions = num(pm[1]);
+    if (sm) sum = num(sm[1]);
+    const last = lines.length - 1;
+    if (lines.length >= 2 && !/matbestilling|^Priser|^Totalt/i.test(lines[0])) {
+      const m = lines[last].match(/^(.*?)\s*=\s*([\d\s\u00a0]+)$/);
+      if (m) orders.push({ name: lines[0], items: m[1].trim(), total: num(m[2]) });
+    }
+  }
+  return { orders, portions, sum };
+}
+
+const kr = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+
+function dinnerHtml() {
+  const info = `<div class="card" style="padding:14px"><h3 style="margin-top:0">🍝 Middag 26. desember: Restaurant Angelos</h3>
+    <p style="margin:0 0 8px">Alt er bestilt. Se innlegget til Olav Eltervåg på Hoopit. Ser du noe feil i bestillingen din under, gi beskjed til Olav.</p>
+    <p style="margin:0"><b>Betaling:</b> restauranten ber om at det betales med ett kort siden det er så mange gjester.</p></div>`;
+  const adm = isAdmin() ? `<div class="card" style="padding:14px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dvis" ${dinnerVisible ? "checked" : ""}> Synlig for alle foreldre</label>
+    <p style="color:var(--muted);font-size:.85rem;margin:6px 0 0">${dinnerVisible ? "Alle godkjente ser denne siden." : "Foreløpig bare synlig for deg."}</p>
+    <button class="btn grey full" id="dedit" style="margin:8px 0 0">${dinner && !dinnerEdit ? "Endre bestillingen" : "Avbryt"}</button></div>` : "";
+  if (isAdmin() && (!dinner || dinnerEdit)) return info + adm + `<div class="card" style="padding:14px"><h3 style="margin-top:0">Importer bestilling</h3>
+    <p style="color:var(--muted);margin-top:0;font-size:.9rem">Lim inn hele oppsettet (navn, linje med retter og «= sum», blank linje mellom personene).</p>
+    <textarea id="dtxt" data-keep="dtxt" style="width:100%;height:220px"></textarea><button class="btn full" id="dsave">Lagre</button></div>`;
+  if (!dinner) return info + `<p style="color:var(--muted)">Laster …</p>`;
+  const mine = (member.name || "").trim().toLowerCase();
+  const rows = (dinner.orders || []).map(o => `<div class="card" style="padding:10px 14px;${o.name.trim().toLowerCase() === mine ? "background:#eef5ff" : ""}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o.name)}</b><b>${kr(o.total)}</b></div><small style="color:var(--muted)">${esc(o.items)}</small></div>`).join("");
+  const ok = dinner.sum != null && dinner.orders.reduce((a, o) => a + o.total, 0) === dinner.sum;
+  return info + adm + `<h3 style="margin:14px 4px 6px">Bestilling per person (SEK)</h3>${rows}
+    <div class="card" style="padding:12px 14px"><b>Totalt: ${dinner.portions != null ? dinner.portions + " porsjoner, " : ""}${dinner.sum != null ? kr(dinner.sum) + " SEK" : ""}</b>${ok ? "" : `<br><small style="color:var(--muted)">Summen av personene stemmer ikke med totalsummen.</small>`}</div>`;
+}
+
+function bindDinner() {
+  if (!isAdmin()) return;
+  document.getElementById("dvis").onchange = e => B.set("dinner/visible", e.target.checked);
+  document.getElementById("dedit").onclick = () => { dinnerEdit = !dinnerEdit; render(); };
+  const sv = document.getElementById("dsave");
+  if (sv) sv.onclick = async () => {
+    const d = parseDinner(document.getElementById("dtxt").value);
+    if (!d.orders.length) return alert("Fant ingen bestillinger. Sjekk formatet.");
+    const data = { orders: d.orders, ...(d.portions != null ? { portions: d.portions } : {}), ...(d.sum != null ? { sum: d.sum } : {}) };
+    try { await B.set("dinner/data", data); dinnerEdit = false; } catch (x) { alert("Kunne ikke lagre: " + (x.code || x.message)); }
+  };
+}
+
 // ---- I dag og Program ----
 const TZ = "Europe/Stockholm";
 const dayKey = ms => new Date(ms).toLocaleDateString("sv-SE", { timeZone: TZ });
@@ -537,6 +598,7 @@ function infoHtml() {
 // ---- Logg ----
 const CHANGELOG = [
   ["Desember 2026 (nyest først)", [
+    "🍝 Middag-fane med oversikt over middagen 26. desember",
     "📅 Ny fane «I dag» med dagens kamper og avtaler, og «Program» der admin legger inn avtaler",
     "📍 Info: spillesteder med kartlenker, kampdagen og lenker til arrangøren",
     "📜 Logg-fane og utvidet Info-fane",
