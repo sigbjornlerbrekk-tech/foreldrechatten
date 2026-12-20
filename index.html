@@ -329,8 +329,9 @@ function render() {
   const un = tab === "chat" ? 0 : unread();
   const pn = isAdmin() ? pending() : 0;
   const tabs = [
-    ["chat", "💬 Chat", un], ["today", "📅 I dag", 0], ["list", "🧳 Min liste", 0], ["cup", "🏆 Resultater", 0], ["info", "ℹ️ Info", 0], ["log", "📜 Logg", 0],
+    ["chat", "💬 Chat", un], ["today", "📅 I dag", 0],
     ...(isAdmin() || dinnerVisible ? [["dinner", "🍝 Middag 26", 0]] : []),
+    ["list", "🧳 Min liste", 0], ["cup", "🏆 Resultater", 0], ["info", "ℹ️ Info", 0], ["log", "📜 Logg", 0],
     ...(isAdmin() ? [["members", "👥 Medlemmer", pn], ["prog", "🗓️ Program", 0]] : []), ["menu", "⚙️", 0]
   ].map(([k, l, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${l}${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
 
