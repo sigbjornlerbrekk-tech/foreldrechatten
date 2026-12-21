@@ -331,6 +331,7 @@ function render() {
   const tabs = [
     ["chat", "💬 Chat", un], ["today", "📅 I dag", 0],
     ...(isAdmin() || dinnerVisible ? [["dinner", "🍝 Middag 26", 0]] : []),
+    ["kids", "🎒 Husk til barna", 0],
     ["list", "🧳 Min liste", 0], ["cup", "🏆 Resultater", 0], ["info", "ℹ️ Info", 0], ["log", "📜 Logg", 0],
     ...(isAdmin() ? [["members", "👥 Medlemmer", pn], ["prog", "🗓️ Program", 0]] : []), ["menu", "⚙️", 0]
   ].map(([k, l, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${l}${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
@@ -341,7 +342,7 @@ function render() {
     const d = its.filter(i => i.d).length;
     progress = `<div>${d} av ${its.length} ferdig</div><div class="bar"><div style="width:${its.length ? 100 * d / its.length : 0}%"></div></div>`;
   }
-  const body = tab === "chat" ? chatHtml() : tab === "list" ? listHtml() : tab === "cup" ? cupHtml() : tab === "today" ? todayHtml() : tab === "dinner" && (isAdmin() || dinnerVisible) ? dinnerHtml() : tab === "prog" && isAdmin() ? progHtml() : tab === "info" ? infoHtml() : tab === "log" ? logHtml() : tab === "members" ? membersHtml() : menuHtml();
+  const body = tab === "chat" ? chatHtml() : tab === "list" ? listHtml() : tab === "cup" ? cupHtml() : tab === "today" ? todayHtml() : tab === "dinner" && (isAdmin() || dinnerVisible) ? dinnerHtml() : tab === "prog" && isAdmin() ? progHtml() : tab === "kids" ? kidsHtml() : tab === "info" ? infoHtml() : tab === "log" ? logHtml() : tab === "members" ? membersHtml() : menuHtml();
 
   $root.innerHTML = `<header><div class="top"><h1>💬 Foreldrechatten</h1><span style="font-size:.85rem;opacity:.9">${esc(member.name)}</span></div>
     ${tab === "list" ? progress : ""}<nav>${tabs}</nav></header><main id="app">${body}</main>`;
@@ -354,7 +355,7 @@ function render() {
   else if (tab === "today") bindToday();
   else if (tab === "dinner" && (isAdmin() || dinnerVisible)) bindDinner();
   else if (tab === "prog" && isAdmin()) bindProg();
-  else if (tab === "info" || tab === "log") {}
+  else if (tab === "info" || tab === "log" || tab === "kids") {}
   else bindMenu();
 
   if (keep) {
@@ -597,9 +598,19 @@ function infoHtml() {
   + sec("Problemer?", `<p style="margin:0">Skriv i chatten eller kontakt admin. Mangler resultatene, prøv å åpne appen på nytt.</p>`);
 }
 
+// ---- Husk til barna ----
+function kidsHtml() {
+  const sec = (t, a) => `<div class="card" style="padding:14px"><h3 style="margin-top:0">${t}</h3><ul style="margin:0;padding-left:20px">${a.map(i => `<li style="margin-bottom:6px">${i}</li>`).join("")}</ul></div>`;
+  return `<div class="card" style="padding:14px"><p style="margin:0">Sjekkliste for barna. Gå gjennom den sammen før avreise og før hver kampdag.</p></div>`
+  + sec("🤾 Håndballutstyr", ["Spillerdrakt (begge sett) og overtrekk", "Shorts og tights", "Innesko og ekstra sokker", "Håndball", "Harpiks (sjekk hallens regler)", "Klisterfjerner / harpiksfjerner", "Knebeskyttere", "Ankelstøtte", "Teip (sportstape) og underteip", "Skadespray / kjølespray", "Blæreplaster og plaster", "Ekstra snørebånd", "Sports-BH / sportsundertøy", "Hårstrikk og hårbånd", "Drikkeflaske", "Dusjsaker, håndkle, badesandaler", "Pose til skittent treningstøy", "Treningstøy til hver dag", "Sportsbag"])
+  + sec("⏱️ Kampdagen", ["Klar og omkledd ved banen <b>senest 15 minutter før kampstart</b>", "Fyll drikkeflasken og ha med niste og snacks", "Sjekk at utstyret er i bagen etter hver kamp, spesielt drakt, knebeskyttere og harpiks", "Heng opp fuktig tøy så det tørker til neste dag"])
+  + sec("🧳 Til reisen", ["Pass eller gyldig legitimasjon", "Mobil og lader", "Medisiner og eventuelle egne helseting", "Litt lommepenger i SEK eller kort", "Varm jakke, lue og votter"]);
+}
+
 // ---- Logg ----
 const CHANGELOG = [
   ["Desember 2026 (nyest først)", [
+    "🎒 Ny fane «Husk til barna» med sjekkliste for barna",
     "🍝 Middag-fane med oversikt over middagen 26. desember",
     "📅 Ny fane «I dag» med dagens kamper og avtaler, og «Program» der admin legger inn avtaler",
     "📍 Info: spillesteder med kartlenker, kampdagen og lenker til arrangøren",
