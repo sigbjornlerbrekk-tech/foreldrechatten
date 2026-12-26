@@ -53,6 +53,11 @@
   .msg { max-width:82%; padding:8px 12px; border-radius:14px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.08); align-self:flex-start; word-wrap:break-word; white-space:pre-wrap; }
   .msg.me { align-self:flex-end; background:#d7e6ff; }
   .msg small { display:block; color:var(--muted); font-size:.72rem; margin-bottom:2px; }
+  .msg .quote { border-left:3px solid #9bb8e8; background:rgba(0,0,0,.05); padding:3px 8px; margin-bottom:4px; border-radius:4px; font-size:.8rem; color:var(--muted); }
+  .msg .acts { display:flex; gap:6px; margin-top:4px; }
+  .act { background:none; border:1px solid #d5d9e0; border-radius:12px; padding:1px 8px; font-size:.75rem; color:var(--muted); cursor:pointer; }
+  .act.on { background:#d7e6ff; border-color:#7aa2e6; color:#1a4fa0; }
+  .replybar { display:flex; justify-content:space-between; gap:8px; padding:6px 10px; background:#eef3fb; border-radius:8px; font-size:.8rem; color:var(--muted); margin-bottom:6px; }
   .msg .x { font-size:.9rem; padding:0 0 0 6px; }
   #cform { position:fixed; left:0; right:0; bottom:0; background:var(--bg); padding:8px 12px calc(8px + env(safe-area-inset-bottom)); display:flex; gap:6px; max-width:664px; margin:0 auto; }
   #cform textarea { flex:1; min-width:0; resize:none; height:44px; }
@@ -127,6 +132,7 @@ const $root = document.getElementById("root");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let tab = "chat";
 let user = null, member = undefined;
+let likes = {}, replyTo = null;
 let chat = [], myList = null, members = {};
 let unsubs = [], watching = false, seeded = false;
 let seen = +localStorage.getItem("seen") || 0;
@@ -287,6 +293,7 @@ function startApp() {
     chat = Object.entries(v).map(([id, m]) => ({ id, ...m })).sort((a, b) => (a.at || 0) - (b.at || 0));
     render();
   }));
+  unsubs.push(D.onValue(R("likes"), s => { likes = s.val() || {}; if (tab === "chat") render(); }, () => {}));
   unsubs.push(D.onValue(R("dinner/visible"), s => {
     dinnerVisible = s.val() === true;
     dinnerUnsub?.(); dinnerUnsub = null;
@@ -370,9 +377,17 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const fmtT = ms => ms ? new Date(ms).toLocaleString("nb-NO", { weekday: "short", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "";
 
 function chatHtml() {
-  const msgs = chat.map(m => `<div class="msg ${m.uid === user.uid ? "me" : ""}"><small>${m.uid === user.uid ? "Deg" : esc(m.name)} · ${fmtT(m.at)}${isAdmin() ? `<button class="x" data-mdel="${m.id}" title="Slett">×</button>` : ""}</small>${esc(m.text)}</div>`).join("");
+  const byId = Object.fromEntries(chat.map(m => [m.id, m]));
+  const msgs = chat.map(m => {
+    const l = likes[m.id] || {}, n = Object.keys(l).length, mine = !!l[user.uid];
+    const q = m.re ? `<div class="quote"><b>${esc(m.re.name)}</b><br>${esc(m.re.text)}</div>` : "";
+    const who = Object.keys(l).map(u => members[u]?.name).filter(Boolean).join(", ");
+    return `<div class="msg ${m.uid === user.uid ? "me" : ""}"><small>${m.uid === user.uid ? "Deg" : esc(m.name)} · ${fmtT(m.at)}${isAdmin() ? `<button class="x" data-mdel="${m.id}" title="Slett">×</button>` : ""}</small>${q}${esc(m.text)}
+      <div class="acts"><button class="act ${mine ? "on" : ""}" data-like="${m.id}" ${who ? `title="${esc(who)}"` : ""}>👍${n ? " " + n : ""}</button><button class="act" data-reply="${m.id}">↩︎ Svar</button></div></div>`;
+  }).join("");
+  const rp = replyTo && byId[replyTo.id] ? `<div class="replybar"><span>↩︎ Svarer ${esc(replyTo.name)}: ${esc(replyTo.text)}</span><button class="x" id="cancelreply" type="button">×</button></div>` : "";
   return `<div class="chat">${msgs || `<p style="color:var(--muted)">Ingen meldinger ennå. Skriv den første!</p>`}</div>
-    <form id="cform"><textarea data-keep="msg" id="msg" placeholder="Skriv en melding …" maxlength="1000"></textarea><button class="btn">Send</button></form>`;
+    ${rp}<form id="cform"><textarea data-keep="msg" id="msg" placeholder="Skriv en melding …" maxlength="1000"></textarea><button class="btn">Send</button></form>`;
 }
 
 function bindChat(nearBottom, first) {
@@ -382,12 +397,28 @@ function bindChat(nearBottom, first) {
     const text = ta.value.trim();
     if (!text) return;
     ta.value = "";
-    B.set(`chat/${B.key("chat")}`, { uid: user.uid, name: member.name, text, at: D.serverTimestamp() })
+    const msg = { uid: user.uid, name: member.name, text, at: D.serverTimestamp() };
+    if (replyTo) msg.re = { id: replyTo.id, name: replyTo.name, text: replyTo.text };
+    replyTo = null;
+    B.set(`chat/${B.key("chat")}`, msg)
       .catch(x => alert("Kunne ikke sende: " + (x.code || x.message)));
   };
   f.onsubmit = e => { e.preventDefault(); send(); };
   document.querySelectorAll("[data-mdel]").forEach(b => b.onclick = () => confirm("Slette meldingen?") && B.remove(`chat/${b.dataset.mdel}`));
-  if (nearBottom) scrollTo(0, document.body.scrollHeight);
+  document.querySelectorAll("[data-like]").forEach(b => b.onclick = () => {
+    const id = b.dataset.like, p = `likes/${id}/${user.uid}`;
+    B.set(p, (likes[id] || {})[user.uid] ? null : true);
+  });
+  document.querySelectorAll("[data-reply]").forEach(b => b.onclick = () => {
+    const m = chat.find(x => x.id === b.dataset.reply);
+    if (!m) return;
+    replyTo = { id: m.id, name: m.name, text: m.text.slice(0, 80) };
+    render();
+    ta.focus();
+  });
+  const cr = document.getElementById("cancelreply");
+  if (cr) cr.onclick = () => { replyTo = null; render(); };
+  if (nearBottom && !replyTo) scrollTo(0, document.body.scrollHeight);
 }
 
 // ---- Pakkeliste (personlig) ----
@@ -610,6 +641,7 @@ function kidsHtml() {
 // ---- Logg ----
 const CHANGELOG = [
   ["Desember 2026 (nyest først)", [
+    "💬 Chat: svar på meldinger og lik (👍)",
     "🎒 Ny fane «Husk til barna» med sjekkliste for barna",
     "🍝 Middag-fane med oversikt over middagen 26. desember",
     "📅 Ny fane «I dag» med dagens kamper og avtaler, og «Program» der admin legger inn avtaler",

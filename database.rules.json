@@ -34,6 +34,15 @@
         ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('uid').val() === auth.uid && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 1000 && newData.child('at').val() === now"
       }
     },
+    "likes": {
+      ".read": "auth != null && root.child('members/' + auth.uid + '/status').val() === 'approved'",
+      "$msg": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid + '/status').val() === 'approved'",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
     "lists": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid + '/status').val() === 'approved'",
