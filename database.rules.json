@@ -39,7 +39,7 @@
       "$msg": {
         "$uid": {
           ".write": "auth != null && auth.uid === $uid && root.child('members/' + auth.uid + '/status').val() === 'approved'",
-          ".validate": "newData.val() === true"
+          ".validate": "newData.val() === true || (newData.isString() && newData.val().length <= 40)"
         }
       }
     },

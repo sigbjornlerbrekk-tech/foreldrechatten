@@ -56,6 +56,7 @@
   .msg .quote { border-left:3px solid #9bb8e8; background:rgba(0,0,0,.05); padding:3px 8px; margin-bottom:4px; border-radius:4px; font-size:.8rem; color:var(--muted); }
   .msg .acts { display:flex; gap:6px; margin-top:4px; }
   .act { background:none; border:1px solid #d5d9e0; border-radius:12px; padding:1px 8px; font-size:.75rem; color:var(--muted); cursor:pointer; }
+  .likers { font-size:.7rem; color:var(--muted); margin-top:3px; }
   .act.on { background:#d7e6ff; border-color:#7aa2e6; color:#1a4fa0; }
   .replybar { display:flex; justify-content:space-between; gap:8px; padding:6px 10px; background:#eef3fb; border-radius:8px; font-size:.8rem; color:var(--muted); margin-bottom:6px; }
   .msg .x { font-size:.9rem; padding:0 0 0 6px; }
@@ -381,9 +382,9 @@ function chatHtml() {
   const msgs = chat.map(m => {
     const l = likes[m.id] || {}, n = Object.keys(l).length, mine = !!l[user.uid];
     const q = m.re ? `<div class="quote"><b>${esc(m.re.name)}</b><br>${esc(m.re.text)}</div>` : "";
-    const who = Object.keys(l).map(u => members[u]?.name).filter(Boolean).join(", ");
+    const who = Object.entries(l).map(([u, v]) => typeof v === "string" ? v : members[u]?.name).filter(Boolean).join(", ");
     return `<div class="msg ${m.uid === user.uid ? "me" : ""}"><small>${m.uid === user.uid ? "Deg" : esc(m.name)} · ${fmtT(m.at)}${isAdmin() ? `<button class="x" data-mdel="${m.id}" title="Slett">×</button>` : ""}</small>${q}${esc(m.text)}
-      <div class="acts"><button class="act ${mine ? "on" : ""}" data-like="${m.id}" ${who ? `title="${esc(who)}"` : ""}>👍${n ? " " + n : ""}</button><button class="act" data-reply="${m.id}">↩︎ Svar</button></div></div>`;
+      <div class="acts"><button class="act ${mine ? "on" : ""}" data-like="${m.id}">👍${n ? " " + n : ""}</button><button class="act" data-reply="${m.id}">↩︎ Svar</button></div>${who ? `<div class="likers">👍 ${esc(who)}</div>` : ""}</div>`;
   }).join("");
   const rp = replyTo && byId[replyTo.id] ? `<div class="replybar"><span>↩︎ Svarer ${esc(replyTo.name)}: ${esc(replyTo.text)}</span><button class="x" id="cancelreply" type="button">×</button></div>` : "";
   return `<div class="chat">${msgs || `<p style="color:var(--muted)">Ingen meldinger ennå. Skriv den første!</p>`}</div>
@@ -407,7 +408,7 @@ function bindChat(nearBottom, first) {
   document.querySelectorAll("[data-mdel]").forEach(b => b.onclick = () => confirm("Slette meldingen?") && B.remove(`chat/${b.dataset.mdel}`));
   document.querySelectorAll("[data-like]").forEach(b => b.onclick = () => {
     const id = b.dataset.like, p = `likes/${id}/${user.uid}`;
-    B.set(p, (likes[id] || {})[user.uid] ? null : true);
+    B.set(p, (likes[id] || {})[user.uid] ? null : member.name);
   });
   document.querySelectorAll("[data-reply]").forEach(b => b.onclick = () => {
     const m = chat.find(x => x.id === b.dataset.reply);
