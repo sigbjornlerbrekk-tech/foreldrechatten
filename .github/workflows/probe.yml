@@ -5,8 +5,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sL -m 30 -A "Mozilla/5.0" https://handbollplay.se/static/js/main.618f62d7.js -o m.js
-          echo ---W; grep -o '.\{300\}path:"media_object/watch".\{300\}' m.js | head -2
-          echo ---TL; grep -o '.\{300\}timelineObject.collections.\{300\}' m.js | head -2
-          echo ---T
-          for u in "media_object/watch?slug=kaerra-hf-akra-il" "media_object/watch?ident=kaerra-hf-akra-il&channel_slug=norden-cup" "media_object/watch?slug=kaerra-hf-akra-il&channel_slug=norden-cup" "timeline_objects/collections/livestreams?channel_slug=norden-cup" "companies/norden-cup"; do echo "== $u"; curl -sL -m 20 -A "Mozilla/5.0" -H "Accept: application/json" "https://solidsport.com/api/play_v1/$u" | head -c 1500; echo; done
+          B=https://solidsport.com/api/play_v1
+          for p in channel_slug subdomain company company_subdomain channel company_slug display_company domain channel_subdomain; do
+            echo "== $p"; curl -sL -m 20 -H "Accept: application/json" "$B/timeline_objects/collections/livestreams?$p=norden-cup&per_page=100" | python3 -c "
+import sys,json,collections
+try:
+  d=json.load(sys.stdin)
+  d=d if isinstance(d,list) else d.get('data',[])
+  print(len(d), collections.Counter(x['display_company']['subdomain'] for x in d).most_common(3))
+except Exception as e: print('ERR',e)"
+          done
+          echo ---ITEM
+          curl -sL -m 20 -H "Accept: application/json" "$B/timeline_objects/collections/livestreams?per_page=1" | python3 -c "
+import sys,json
+d=json.load(sys.stdin); d=d if isinstance(d,list) else d['data']; x=d[0]; x.pop('thumbnail',None); print(json.dumps(x)[:2500])"
+          echo ---GAMES
+          for u in "games?channel_slug=norden-cup" "companies/norden-cup/games" "companies/norden-cup/timeline_objects" "events" "companies/norden-cup/events"; do echo "== $u"; curl -sL -m 20 -H "Accept: application/json" "$B/$u" | head -c 600; echo; done
+          echo ---SEARCH
+          curl -sL -m 20 -H "Accept: application/json" "$B/search/upcoming_streams?query=Akra" | head -c 800
