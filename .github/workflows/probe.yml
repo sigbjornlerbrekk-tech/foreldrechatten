@@ -1,0 +1,13 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sL -m 30 -A "Mozilla/5.0" https://handbollplay.se/norden-cup/watch/kaerra-hf-akra-il -o page.html; wc -c page.html
+          head -c 6000 page.html
+          echo; echo ---SCRIPTS
+          grep -o 'src="[^"]*\.js[^"]*"' page.html | head -20
+          echo ---API
+          grep -o 'https\?://[A-Za-z0-9./_?=&%-]*' page.html | sort -u | head -60
