@@ -6,8 +6,5 @@ jobs:
     steps:
       - run: |
           curl -sL -m 30 -A "Mozilla/5.0" https://handbollplay.se/static/js/main.618f62d7.js -o m.js
-          echo ---A; grep -o '.\{120\}apiVersion:"play-v2".\{160\}' m.js | head -12
-          echo ---B; grep -o '.\{100\}"games/.\{160\}' m.js | head -8
-          echo ---C; grep -o '.\{100\}`games.\{100\}' m.js | head -5
-          echo ---D; grep -o '.\{100\}games\/\${.\{100\}' m.js | head -5
-          echo ---E; grep -o '.\{200\}ident.\{0,40\}externalReference.\{100\}' m.js | head -3
+          echo ---P; grep -o 'path:[^,}]\{3,80\}' m.js | sort -u | head -80
+          echo ---T; for u in "media_objects/kaerra-hf-akra-il" "livestreams/kaerra-hf-akra-il" "media_objects/slug/kaerra-hf-akra-il" "games?channel_slug=norden-cup"; do for v in play_v1 play_v2; do echo "== $v/$u"; curl -sL -m 20 -A "Mozilla/5.0" -H "Accept: application/json" "https://solidsport.com/api/$v/$u" | head -c 500; echo; done; done
