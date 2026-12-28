@@ -1,22 +1,27 @@
-import json, sys, urllib.request, urllib.parse, collections
+import json, urllib.request, urllib.parse
 B = "https://solidsport.com/api/play_v1/"
-def get(u):
-    r = urllib.request.Request(B + u, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+def raw(u, origin=None):
+    h = {"Accept": "application/json", "User-Agent": "Mozilla/5.0"}
+    if origin: h["Origin"] = origin
+    r = urllib.request.Request(B + u, headers=h)
     try:
-        return urllib.request.urlopen(r, timeout=20).read().decode()
+        x = urllib.request.urlopen(r, timeout=20)
+        return x.read().decode(), dict(x.headers)
     except Exception as e:
-        return "ERR %s" % e
-for p in ["channel_slug", "subdomain", "company", "company_subdomain", "channel", "company_slug", "display_company", "domain", "channel_subdomain"]:
-    t = get("timeline_objects/collections/livestreams?%s=norden-cup&per_page=100" % p)
-    try:
-        d = json.loads(t); d = d if isinstance(d, list) else d.get("data", [])
-        print(p, len(d), collections.Counter(x["display_company"]["subdomain"] for x in d).most_common(3))
-    except Exception as e:
-        print(p, "ERR", t[:200])
-t = get("timeline_objects/collections/livestreams?per_page=1")
-try:
-    d = json.loads(t); d = d if isinstance(d, list) else d["data"]; x = d[0]; x.pop("thumbnail", None); print("ITEM", json.dumps(x)[:2500])
-except Exception as e:
-    print("ITEM ERR", t[:300])
-for u in ["games?channel_slug=norden-cup", "companies/norden-cup/games", "companies/norden-cup/timeline_objects", "events", "companies/norden-cup/events", "search/upcoming_streams?query=Akra", "search/past_streams?query=Akra"]:
-    print("==", u, get(u)[:700])
+        return "ERR %s" % e, {}
+t, h = raw("search/past_streams?query=" + urllib.parse.quote("Nærbø"), "https://sigbjornlerbrekk-tech.github.io")
+print("CORS", {k: v for k, v in h.items() if k.lower().startswith("access-control") or k.lower() == "vary"})
+for ep in ["past_streams", "upcoming_streams"]:
+    for q in ["Nærbø", "Flickor 14 Elit A", "Norden Cup"]:
+        for extra in ["", "&per_page=100", "&page=2"]:
+            t, _ = raw("search/%s?query=%s%s" % (ep, urllib.parse.quote(q), extra))
+            try:
+                d = json.loads(t)
+                if isinstance(d, dict): print(ep, q, extra, "DICT", list(d.keys())[:8]); d = d.get("data", [])
+                print(ep, q, extra, len(d), [(x["title"], x["is_live"], x.get("home_score"), x.get("away_score")) for x in d[:3]])
+            except Exception:
+                print(ep, q, extra, t[:150])
+t, _ = raw("search/past_streams?query=Nærbø".replace("ø", "%C3%B8"))
+d = json.loads(t); x = d[0] if isinstance(d, list) else d["data"][0]
+for k in ["thumbnail", "price"]: x.pop(k, None)
+print(json.dumps(x)[:1500])
