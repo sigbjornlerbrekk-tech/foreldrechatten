@@ -29,12 +29,35 @@ function resolveCup(json) {
 }
 
 
+const SOLID = "https://solidsport.com/api/play_v1/search/";
+
+// Direktesendingene hos handbollplay.se (Solidsport) har målene før arrangørens resultatsystem
+async function fetchLive() {
+  const out = new Map();
+  for (const [ep, q] of [["past_streams", "Flickor 14 Elit A"], ["past_streams", "Nærbø"], ["upcoming_streams", "Nærbø"]]) {
+    try {
+      const r = await fetch(`${SOLID}${ep}?query=${encodeURIComponent(q)}&per_page=100`, { headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" } });
+      if (!r.ok) continue;
+      for (const x of await r.json()) {
+        if (!/Norden Cup 2026/.test(x.description || "") || !/Flickor 14 Elit A/.test(x.description || "")) continue;
+        const [h, a] = String(x.title).split(" - ");
+        if (!h || !a || x.home_score == null) continue;
+        out.set(x.ident, { h, a, start: x.start_at * 1000, hg: x.home_score, ag: x.away_score, live: !!x.is_live, fin: !x.is_live && x.start_at * 1000 < Date.now() });
+      }
+    } catch (e) { console.error("live", q, e.message); }
+  }
+  return [...out.values()];
+}
+
 (async () => {
+  fs.mkdirSync("data", { recursive: true });
+  const live = await fetchLive();
+  const oldLive = fs.existsSync("data/live.json") ? JSON.parse(fs.readFileSync("data/live.json")) : null;
+  if (live.length && JSON.stringify(oldLive?.matches) !== JSON.stringify(live)) fs.writeFileSync("data/live.json", JSON.stringify({ at: Date.now(), matches: live }));
   const url = `${CUP_API}?call=${encodeURIComponent(CUP_Q)}&lang=sv&tournamentId=${CUP_TID}`;
   const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
   if (!r.ok) throw new Error("HTTP " + r.status);
   const divs = resolveCup(await r.json());
-  fs.mkdirSync("data", { recursive: true });
   const old = fs.existsSync("data/results.json") ? JSON.parse(fs.readFileSync("data/results.json")) : null;
   if (old && JSON.stringify(old.divs) === JSON.stringify(divs)) return;
   fs.writeFileSync("data/results.json", JSON.stringify({ at: Date.now(), divs }));

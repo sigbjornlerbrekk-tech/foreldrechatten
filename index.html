@@ -552,7 +552,7 @@ function todayHtml() {
   const key = dayKey(Date.now() + dayOff * 86400000);
   const items = [];
   for (const m of (cupDivs || []).flatMap(d => d.matches).filter(isNb)) {
-    if (dayKey(m.start) === key) items.push({ t: hhmm(m.start), html: `<b>🤾 ${esc(m.h)} – ${esc(m.a)}</b><small>${m.arena ? esc(m.arena) : "Hall kommer"}</small>${liveLink(m)}` });
+    if (dayKey(m.start) === key) items.push({ t: hhmm(m.start), html: `<b>🤾 ${esc(m.h)} – ${esc(m.a)}${m.live || m.fin ? ` · ${m.hg}–${m.ag}` : ""}</b>${m.live ? `<span style="color:#d00;font-weight:700"> ● LIVE</span>` : ""}<small>${m.arena ? esc(m.arena) : "Hall kommer"}</small>${liveLink(m)}` });
   }
   for (const e of Object.values(events)) {
     if (e.date === key) items.push({ t: e.time || "", html: `<b>${esc(e.title)}</b>${e.note ? `<small>${esc(e.note)}</small>` : ""}` });
@@ -642,7 +642,7 @@ function kidsHtml() {
 // ---- Logg ----
 const CHANGELOG = [
   ["Desember 2026 (nyest først)", [
-    "📺 «Se live»-knapp på kampene, med lenke til handbollplay.se",
+    "⚡ Målene oppdateres underveis i kampene (hentet fra handbollplay.se), og 📺 «Se live»-knapp på kampene",
     "💬 Chat: svar på meldinger og lik (👍)",
     "🎒 Ny fane «Husk til barna» med sjekkliste for barna",
     "🍝 Middag-fane med oversikt over middagen 26. desember",
@@ -754,6 +754,22 @@ function resolveCup(json) {
   return divs;
 }
 
+let liveMs = [];
+async function loadLive() {
+  try { liveMs = (await (await fetch(`data/live.json?_=${Date.now()}`)).json()).matches || []; } catch {}
+}
+// Legger direktescore fra handbollplay.se oppå arrangørens tall når de er nyere
+function applyLive(divs) {
+  const nm = (a, b) => { a = slug(a); b = slug(b); return a === b || a.startsWith(b + "-") || b.startsWith(a + "-"); };
+  for (const d of divs || []) for (const m of d.matches) {
+    const l = liveMs.find(x => Math.abs(x.start - m.start) < 3 * 3600e3 && nm(x.h, m.h) && nm(x.a, m.a));
+    if (!l || m.fin && (m.hg || 0) + (m.ag || 0) >= l.hg + l.ag) continue;
+    if ((m.hg || 0) + (m.ag || 0) > l.hg + l.ag) continue;
+    m.hg = l.hg; m.ag = l.ag; m.live = l.live; m.fin = l.fin;
+  }
+  return divs;
+}
+
 async function refreshCup() {
   if (cupBusy) return;
   cupBusy = true; cupMsg = ""; if (tab === "cup") render();
@@ -763,17 +779,20 @@ async function refreshCup() {
     const r = await fetch(url, { signal: ac.signal }).finally(() => clearTimeout(to));
     if (!r.ok) throw new Error("HTTP " + r.status);
     cupDivs = resolveCup(await r.json());
+    await loadLive(); applyLive(cupDivs);
     cupAt = Date.now();
     localStorage.setItem("cupDivs", JSON.stringify(cupDivs)); localStorage.setItem("cupAt", cupAt);
   } catch (e) {
     // Reserve: filen som GitHub Actions oppdaterer hvert 5. minutt
     try {
       const j = await (await fetch(`data/results.json?_=${Date.now()}`)).json();
+      await loadLive();
       if (j.at > cupAt) { cupDivs = j.divs; cupAt = j.at; localStorage.setItem("cupDivs", JSON.stringify(cupDivs)); localStorage.setItem("cupAt", cupAt); }
+      applyLive(cupDivs);
       cupMsg = "";
     } catch { cupMsg = "Kunne ikke hente fra norden-cup.se: " + (e.message || e); }
   }
-  cupBusy = false; if (tab === "cup") render();
+  cupBusy = false; if (tab === "cup" || tab === "today") render();
 }
 
 const isNb = m => m.hid === CUP_TEAM_ID || m.aid === CUP_TEAM_ID || CUP_TEAM.test(m.h + " " + m.a);
@@ -847,7 +866,7 @@ function bindCup() {
   if (!cupBusy && Date.now() - cupTry > 30000) { cupTry = Date.now(); setTimeout(refreshCup, 0); }
 }
 
-setInterval(() => { if (tab === "cup" && !document.hidden) refreshCup(); }, 30000);
+setInterval(() => { if ((tab === "cup" || tab === "today") && !document.hidden) refreshCup(); }, 30000);
 
 
 

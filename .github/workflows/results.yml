@@ -11,12 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: node scripts/fetch.js
-      - name: Commit
+      - name: Hent og publiser (poller i ca. 4 minutter)
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git add data
-          git commit -m "Oppdater resultater" || exit 0
-          git pull --rebase -q origin main
-          git push
+          for i in 1 2 3 4; do
+            node scripts/fetch.js || true
+            git add data
+            if ! git diff --cached --quiet; then
+              git commit -qm "Oppdater resultater"
+              git pull --rebase -q origin main && git push -q || true
+            fi
+            [ $i -lt 4 ] && sleep 60
+          done
