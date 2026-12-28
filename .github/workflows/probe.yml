@@ -6,8 +6,8 @@ jobs:
     steps:
       - run: |
           curl -sL -m 30 -A "Mozilla/5.0" https://handbollplay.se/static/js/main.618f62d7.js -o m.js
-          echo ---G; grep -o '.\{200\}"games/g/".\{200\}' m.js | head -3
-          echo ---G2; grep -o '.\{250\}"/games/event/".\{250\}' m.js | head -3
-          echo ---G3; grep -o '.\{150\}"/games",.\{200\}' m.js | head -4
-          echo ---REQ; grep -o 'T="play-v2"===t.apiVersion.\{700\}' m.js | head -1
-          echo ---REALTIME; grep -o '.\{200\}"live-reporting-label".\{100\}' m.js | head -2
+          echo ---A; grep -o '.\{120\}apiVersion:"play-v2".\{160\}' m.js | head -12
+          echo ---B; grep -o '.\{100\}"games/.\{160\}' m.js | head -8
+          echo ---C; grep -o '.\{100\}`games.\{100\}' m.js | head -5
+          echo ---D; grep -o '.\{100\}games\/\${.\{100\}' m.js | head -5
+          echo ---E; grep -o '.\{200\}ident.\{0,40\}externalReference.\{100\}' m.js | head -3
