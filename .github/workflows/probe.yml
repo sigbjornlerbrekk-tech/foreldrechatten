@@ -6,5 +6,7 @@ jobs:
     steps:
       - run: |
           curl -sL -m 30 -A "Mozilla/5.0" https://handbollplay.se/static/js/main.618f62d7.js -o m.js
-          echo ---P; grep -o 'path:[^,}]\{3,80\}' m.js | sort -u | head -80
-          echo ---T; for u in "media_objects/kaerra-hf-akra-il" "livestreams/kaerra-hf-akra-il" "media_objects/slug/kaerra-hf-akra-il" "games?channel_slug=norden-cup"; do for v in play_v1 play_v2; do echo "== $v/$u"; curl -sL -m 20 -A "Mozilla/5.0" -H "Accept: application/json" "https://solidsport.com/api/$v/$u" | head -c 500; echo; done; done
+          echo ---W; grep -o '.\{300\}path:"media_object/watch".\{300\}' m.js | head -2
+          echo ---TL; grep -o '.\{300\}timelineObject.collections.\{300\}' m.js | head -2
+          echo ---T
+          for u in "media_object/watch?slug=kaerra-hf-akra-il" "media_object/watch?ident=kaerra-hf-akra-il&channel_slug=norden-cup" "media_object/watch?slug=kaerra-hf-akra-il&channel_slug=norden-cup" "timeline_objects/collections/livestreams?channel_slug=norden-cup" "companies/norden-cup"; do echo "== $u"; curl -sL -m 20 -A "Mozilla/5.0" -H "Accept: application/json" "https://solidsport.com/api/play_v1/$u" | head -c 1500; echo; done
