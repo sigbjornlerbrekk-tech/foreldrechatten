@@ -5,7 +5,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sL -m 30 -A "Mozilla/5.0" https://handbollplay.se/static/js/main.618f62d7.js -o m.js; wc -c m.js
-          echo ---URLS; grep -o 'https\?://[A-Za-z0-9./_:-]*' m.js | sort -u | head -60
-          echo ---API; grep -o '.\{80\}/api/[A-Za-z0-9/_${}.-]*.\{60\}' m.js | head -40
-          echo ---WS; grep -o '.\{60\}\(wss\?://\|socket\|firebase\|graphql\|livescore\).\{80\}' m.js | head -25
+          curl -sL -m 30 -A "Mozilla/5.0" https://handbollplay.se/static/js/main.618f62d7.js -o m.js
+          echo ---PATHS; grep -o '"\(/\)\?\(games\|events\|matches\|game\|event\|scoreboard\|live\|streams\|videos\|broadcast\)[a-zA-Z_/{}$.-]*"' m.js | sort -u | head -60
+          echo ---TPL; grep -o '.\{70\}concat("\(games\|events\|game\|event\|matches\)[^)]*).\{70\}' m.js | head -20
+          echo ---WATCH; grep -o '.\{100\}/watch/.\{150\}' m.js | head -8
+          echo ---TRY
+          for u in "https://handbollplay.se/api/play_v2/games/kaerra-hf-akra-il" "https://handbollplay.se/api/play_v1/games/kaerra-hf-akra-il" "https://handbollplay.se/api/play_v2/events/norden-cup" "https://handbollplay.se/api/play_v1/events/norden-cup" "https://www.solidsport.com/api/play_v2/games/kaerra-hf-akra-il"; do echo "== $u"; curl -sL -m 20 -A "Mozilla/5.0" "$u" | head -c 700; echo; done
