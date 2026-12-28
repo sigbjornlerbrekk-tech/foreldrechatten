@@ -552,7 +552,7 @@ function todayHtml() {
   const key = dayKey(Date.now() + dayOff * 86400000);
   const items = [];
   for (const m of (cupDivs || []).flatMap(d => d.matches).filter(isNb)) {
-    if (dayKey(m.start) === key) items.push({ t: hhmm(m.start), html: `<b>🤾 ${esc(m.h)} – ${esc(m.a)}</b><small>${m.arena ? esc(m.arena) : "Hall kommer"}</small>` });
+    if (dayKey(m.start) === key) items.push({ t: hhmm(m.start), html: `<b>🤾 ${esc(m.h)} – ${esc(m.a)}</b><small>${m.arena ? esc(m.arena) : "Hall kommer"}</small>${liveLink(m)}` });
   }
   for (const e of Object.values(events)) {
     if (e.date === key) items.push({ t: e.time || "", html: `<b>${esc(e.title)}</b>${e.note ? `<small>${esc(e.note)}</small>` : ""}` });
@@ -642,6 +642,7 @@ function kidsHtml() {
 // ---- Logg ----
 const CHANGELOG = [
   ["Desember 2026 (nyest først)", [
+    "📺 «Se live»-knapp på kampene, med lenke til handbollplay.se",
     "💬 Chat: svar på meldinger og lik (👍)",
     "🎒 Ny fane «Husk til barna» med sjekkliste for barna",
     "🍝 Middag-fane med oversikt over middagen 26. desember",
@@ -792,11 +793,14 @@ function standings(ms) {
 const fmtDay = ms => new Date(ms).toLocaleDateString("nb-NO", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Stockholm" });
 const fmtTime = ms => new Date(ms).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Stockholm" });
 
+const slug = n => n.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/æ/g, "ae").replace(/ø/g, "o").replace(/å/g, "a").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const liveLink = m => `<a class="act" style="text-decoration:none;display:inline-block;margin-top:4px" href="https://handbollplay.se/norden-cup/watch/${slug(m.h)}-${slug(m.a)}" target="_blank" rel="noopener">📺 Se live</a>`;
+
 function cupRow(m) {
   const score = m.live || m.fin ? `${m.hg}–${m.ag}` : "";
   const st = m.live ? `<span style="color:#d00;font-weight:700"> ● LIVE</span>` : "";
   return `<div class="card match"${isNb(m) ? ` style="background:#eef5ff"` : ""}><div class="time">${fmtTime(m.start)}</div>
-    <div class="info"><b>${esc(m.h)} – ${esc(m.a)}</b>${st}<small>${esc(fmtDay(m.start))}${m.arena ? " · " + esc(m.arena) : ""}</small></div>
+    <div class="info"><b>${esc(m.h)} – ${esc(m.a)}</b>${st}<small>${esc(fmtDay(m.start))}${m.arena ? " · " + esc(m.arena) : ""}</small>${liveLink(m)}</div>
     <div style="font-weight:700">${score}</div></div>`;
 }
 
